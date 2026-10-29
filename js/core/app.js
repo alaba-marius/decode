@@ -1,0 +1,766 @@
+// js/core/app.js
+// Central controller — coordinates core modules and phone interface state.
+
+import { get, set, remove, clearAll, listKeys } from './storage.js';
+import { playClick, playConfirm, playError, playNotify, isAvailable as audioAvailable } from './audio.js';
+import { onPointer, onHorizontalSwipe, onVerticalSwipe } from './touch.js';
+import {
+  $, q, qa, setText, setHTML, show, hide, toggleHidden,
+  addClass, removeClass, toggleClass, hasClass,
+  setPhoneContext, getPhoneContext, setDarkMode, setTheme, setBackButtonVisible,
+  setInCall, setLightHome, setStatusTime, setBatteryLevel,
+  showNC, hideNC, showBanner, hideBanner, showToast, showNavTip, hideNavTip,
+  showSwitcher, hideSwitcher, setWallpaper, clearWallpaper,
+  create, clear, append, setCSSVar
+} from './render.js';
+import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/story.js';
+import { settingsApp } from '../apps/settings.js';
+
+// Internal state
+let initialized = false;
+let cleanupFns = [];
+let passcodeBuffer = '';
+let passcodeFails = 0;
+let homePopulated = false;
+let wallpaperVersion = 0;
+
+/**
+ * Initialize the phone simulator.
+ * Safe to call multiple times.
+ */
+export function init() {
+  if (initialized) return;
+  initialized = true;
+
+  // Load persisted state
+  loadState();
+
+  // Initialize time display
+  updateClock();
+  setInterval(updateClock, 30000);
+
+  // Wire lock screen gestures
+  wireLockScreen();
+
+  // Wire passcode screen (keypad, backspace, submit)
+  wirePasscode();
+
+  // Wire home screen gestures
+  wireHomeScreen();
+
+  // Wire notification center pull
+  wireNotificationCenter();
+
+  // Wire home bar (home gesture)
+  wireHomeBar();
+
+  // Wire back-to-app button
+  wireBackButton();
+
+  // Boot-time theme init (before lock screen)
+  setTheme(get('darkMode', false) === true ? 'dark' : 'light');
+
+  // Set initial context
+  setPhoneContext('lock');
+
+  // Restore wallpaper if saved; otherwise apply default reference wallpaper
+  const savedWall = get('wallpaper');
+  const defaultFilePath = 'assets/images/default-lockscreen.jpg';
+  const wallpaperUrl = savedWall || defaultFilePath;
+
+  // Version token to handle stale wallpaper requests (module-level)
+  wallpaperVersion++;
+  const currentVersion = wallpaperVersion;
+
+  // Detect initial load BEFORE setWallpaper adds .has
+  const wallPhotoEl = $('wallPhoto');
+  const isInitialLoad = wallPhotoEl && !wallPhotoEl.classList.contains('has');
+
+  // On initial load, disable transition so wallpaper appears instantly (before .has is added)
+  if (isInitialLoad) {
+    wallPhotoEl.classList.add('no-anim');
+  }
+
+  // Apply wallpaper (adds .has class)
+  setWallpaper(wallpaperUrl);
+
+  // Ensure fallback layer shows the same image immediately to avoid flash
+  // Use embedded data URI from HTML for default (instant), saved wallpaper or file path for custom
+  const fallbackEl = document.getElementById('wallLockDefault');
+  if (fallbackEl && savedWall) {
+    fallbackEl.style.backgroundImage = `url("${savedWall}")`;
+  }
+
+  // Wait for the wallpaper image to load/decode, then hide the fallback layer
+  // Only the currently selected wallpaper's successful load may hide the fallback
+  const img = new Image();
+  img.src = wallpaperUrl;
+
+  const hideFallback = () => {
+    if (currentVersion === wallpaperVersion) {
+      if (isInitialLoad) {
+        // Double rAF to ensure the frame with opacity:1 has painted
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            // Remove no-anim first (next frame won't trigger fade since already opaque)
+            wallPhotoEl.classList.remove('no-anim');
+            // Then hide fallback
+            requestAnimationFrame(() => {
+              addClass($('phone'), 'lock-default-hidden');
+            });
+          });
+        });
+      } else {
+        addClass($('phone'), 'lock-default-hidden');
+      }
+    }
+  };
+
+  const loadPromise = img.decode
+    ? img.decode()
+    : new Promise((resolve, reject) => {
+        img.onload = resolve;
+        img.onerror = reject;
+      });
+
+  loadPromise.then(hideFallback).catch(() => {
+    // keep fallback visible on load/decode failure or stale request
+    if (isInitialLoad && wallPhotoEl) {
+      wallPhotoEl.classList.remove('no-anim');
+    }
+  });
+}
+
+/**
+ * Load persisted app state from localStorage.
+ */
+function loadState() {
+  try {
+    const savedDay = get('currentDay');
+    if (savedDay) setCurrentDay(savedDay);
+  } catch (_) {
+    // ignore
+  }
+}
+
+/**
+ * Save current app state to localStorage.
+ */
+export function saveState() {
+  set('currentDay', currentDay);
+}
+
+/**
+ * Update status bar clock and lock-screen date/time.
+ */
+function updateClock() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const timeStr = `${hh}:${mm}`;
+  setStatusTime(timeStr);
+
+  // Update lock-screen time when on lock screen
+  const lockTime = $('lockTime');
+  if (lockTime && getPhoneContext() === 'lock') {
+    lockTime.textContent = timeStr;
+  }
+
+  // Populate lock-screen date (e.g., "Monday, October 27")
+  const lockDate = $('lockDate');
+  if (lockDate && getPhoneContext() === 'lock') {
+    const options = { weekday: 'long', month: 'long', day: 'numeric' };
+    lockDate.textContent = now.toLocaleDateString(undefined, options);
+  }
+}
+
+/**
+ * Wire lock screen interactions.
+ */
+function wireLockScreen() {
+  const lock = $('lock');
+  const phone = $('phone');
+  if (!lock || !phone) return;
+
+  // Swipe up to unlock (or show passcode) — attach to phone so bottom buttons don't intercept
+  // Use onPointer directly with longer swipeMaxTime (600ms) to accommodate swipes starting on homebar
+  // which take longer due to pointerleave on the small homebar element
+  const cleanup = onPointer(phone, {
+    onSwipe: (dir) => {
+      if (dir === 'up' && getPhoneContext() === 'lock') {
+        showPasscode(false); // No sound for swipe-up on lock screen
+      }
+    },
+    swipeMinDist: 40,
+    swipeMaxTime: 600
+  });
+  cleanupFns.push(cleanup);
+
+  // Flashlight button
+  const flashBtn = $('flashBtn');
+  if (flashBtn) {
+    flashBtn.addEventListener('click', () => {
+      playClick();
+      toggleFlashlight();
+    });
+  }
+
+  // Camera button
+  const lockCam = $('lockCam');
+  if (lockCam) {
+    const camCleanup = onPointer(lockCam, {
+      onTap: () => { playClick(); openCamera(); }
+    });
+    cleanupFns.push(camCleanup);
+  }
+}
+
+/**
+ * Wire passcode screen: generate keypad, handle digit entry, backspace, submit.
+ */
+function wirePasscode() {
+  const pad = $('lockPad');
+  if (!pad) return;
+
+  // Keypad letters mapping (matching iOS layout)
+  const keyLetters = {
+    '1': '',
+    '2': 'ABC',
+    '3': 'DEF',
+    '4': 'GHI',
+    '5': 'JKL',
+    '6': 'MNO',
+    '7': 'PQRS',
+    '8': 'TUV',
+    '9': 'WXYZ',
+    '0': ''
+  };
+
+  // Generate keypad buttons (1‑9, 0)
+  const digits = ['1','2','3','4','5','6','7','8','9','0'];
+  digits.forEach(d => {
+    const btn = create('button', 'key' + (d === '0' ? ' zero' : ''));
+    btn.setAttribute('data-k', d);
+    btn.setAttribute('aria-label', d === '0' ? '0' : d);
+
+    // Number
+    const b = document.createElement('b');
+    b.textContent = d;
+    btn.appendChild(b);
+
+    // Letters (if any)
+    const letters = keyLetters[d];
+    if (letters) {
+      const small = document.createElement('small');
+      small.textContent = letters;
+      btn.appendChild(small);
+    }
+
+    btn.addEventListener('click', () => {
+      playClick();
+      handleDigit(d);
+    });
+    pad.appendChild(btn);
+  });
+
+  // Cancel/Delete using existing passCancel button
+  const cancelBtn = $('passCancel');
+  if (cancelBtn) {
+    cancelBtn.addEventListener('click', () => {
+      if (passcodeBuffer.length === 0) {
+        // Cancel: return to lock screen (no sound)
+        showLockScreen();
+      } else {
+        // Delete: remove last digit (no sound)
+        handleBackspace();
+      }
+    });
+  }
+}
+
+/**
+ * Add a digit to the passcode buffer and update UI.
+ */
+function handleDigit(digit) {
+  if (passcodeBuffer.length >= 4) return; // limit to 4 digits
+  passcodeBuffer += digit;
+  updateDots();
+  if (passcodeBuffer.length === 4) {
+    submitPasscode();
+  }
+}
+
+/**
+ * Remove last digit (backspace) and update UI.
+ */
+function handleBackspace() {
+  if (passcodeBuffer.length === 0) return;
+  passcodeBuffer = passcodeBuffer.slice(0, -1);
+  updateDots();
+}
+
+/**
+ * Update the dot indicators on the passcode screen.
+ */
+function updateDots() {
+  const dots = $('dots');
+  if (!dots) return;
+  // Ensure four dot elements exist
+  while (dots.children.length < 4) {
+    const i = document.createElement('i');
+    dots.appendChild(i);
+  }
+  Array.from(dots.children).forEach((dot, idx) => {
+    if (idx < passcodeBuffer.length) dot.classList.add('on');
+    else dot.classList.remove('on');
+  });
+
+  // Update cancel button: "Cancel" when empty, "Delete" when has input
+  const cancel = $('passCancel');
+  if (cancel) {
+    cancel.textContent = passcodeBuffer.length > 0 ? 'Delete' : 'Cancel';
+  }
+
+  // Show hint after 2+ failures
+  const hint = $('passHint');
+  if (hint) {
+    hint.textContent = passcodeFails >= 2 ? 'Hint: Enter the 4-digit code' : '';
+  }
+}
+
+/**
+ * Validate entered passcode and unlock if correct.
+ * Reference passcode is the neutral constant "0525".
+ */
+async function submitPasscode() {
+  const CORRECT_PASSCODE = '0525';
+  if (passcodeBuffer === CORRECT_PASSCODE) {
+    passcodeBuffer = '';
+    passcodeFails = 0;
+    await unlock();
+    return;
+  }
+
+  // Incorrect code – increment fails, shake dots and reset after brief delay
+  passcodeFails++;
+  const dots = $('dots');
+  if (dots) {
+    dots.classList.add('shake');
+    // Remove shake class after animation ends
+    setTimeout(() => dots.classList.remove('shake'), 450);
+  }
+  passcodeBuffer = '';
+  // give UI a moment to show shake before dots clear
+  setTimeout(() => updateDots(), 500);
+}
+
+/**
+ * Wire home screen interactions.
+ */
+function wireHomeScreen() {
+  const home = $('home');
+  if (!home) return;
+
+  // Delegated click for app icons/widgets
+  home.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-app]');
+    if (el) openApp(el.dataset.app);
+  });
+
+  const hCleanup = onHorizontalSwipe(home, (dir) => {
+    playClick();
+  });
+  cleanupFns.push(hCleanup);
+}
+
+/**
+ * Wire notification center pull-down.
+ */
+function wireNotificationCenter() {
+  const pullZone = $('pullZone');
+  const nc = $('nc');
+  if (!pullZone || !nc) return;
+
+  const cleanup = onPointer(pullZone, {
+    onTap: () => {},
+    onSwipe: (dir, dist) => {
+      if (dir === 'down' && dist > 80) {
+        playClick();
+        showNC();
+      }
+    },
+    tapMaxDist: 9999,
+    tapMaxTime: 9999,
+    swipeMinDist: 50,
+    swipeMaxTime: 9999
+  });
+  cleanupFns.push(cleanup);
+
+  const ncClose = $('ncClose');
+  if (ncClose) {
+    ncClose.addEventListener('click', () => {
+      playClick();
+      hideNC();
+    });
+  }
+}
+
+/**
+ * Wire home bar (bottom gesture area).
+ */
+function wireHomeBar() {
+  const homebar = $('homebar');
+  if (!homebar) return;
+
+  const cleanup = onPointer(homebar, {
+    onTap: () => {
+      const ctx = getPhoneContext();
+      const apps = $('apps');
+      if (ctx === 'lock') {
+        showPasscode(false); // No sound for gesture bar tap on lock screen
+      } else if (ctx === 'app') {
+        if (apps && hasClass(apps, 'closing')) return;
+        closeApp();
+      } else if (ctx !== 'pass') {
+        goHome();
+      }
+      // pass context: do nothing (no bypass)
+    },
+    onSwipe: (dir) => {
+      if (dir === 'up') {
+        const ctx = getPhoneContext();
+        const apps = $('apps');
+        // lock context: handled by wireLockScreen() on phone element (avoids pointerleave on small homebar)
+        if (ctx === 'app') {
+          if (apps && hasClass(apps, 'closing')) return;
+          playClick();
+          closeApp();
+        } else if (ctx !== 'lock' && ctx !== 'pass') {
+          playClick();
+          showSwitcher();
+        }
+        // pass context: do nothing (no bypass)
+      }
+    },
+    swipeMinDist: 15
+  });
+  cleanupFns.push(cleanup);
+}
+
+/**
+ * Wire back-to-app button.
+ */
+function wireBackButton() {
+  const backApp = $('backApp');
+  if (!backApp) return;
+
+  backApp.addEventListener('click', () => {
+    playClick();
+    goHome();
+  });
+}
+
+/**
+ * Return to lock screen from passcode.
+ */
+export function showLockScreen() {
+  const pass = $('pass');
+  const lock = $('lock');
+  if (!pass || !lock) return;
+  // Slide lock screen down
+  removeClass(lock, 'away');
+  setPhoneContext('lock');
+  passcodeBuffer = '';
+  passcodeFails = 0;
+  // No sound for Cancel on passcode screen
+}
+
+/**
+ * Navigate to home screen.
+ */
+export async function goHome() {
+  setPhoneContext('home');
+  hideNC();
+  hideBanner();
+  hideNavTip();
+  hideSwitcher();
+  if (!homePopulated) {
+    await populateHomeScreen();
+    homePopulated = true;
+  }
+  playClick();
+}
+
+/**
+ * Show passcode screen.
+ * @param {boolean} playSound - Whether to play click sound (default true)
+ */
+export function showPasscode(playSound = true) {
+  const pass = $('pass');
+  const lock = $('lock');
+  if (!pass || !lock) return;
+  // Slide lock screen up
+  addClass(lock, 'away');
+  setPhoneContext('pass');
+  passcodeBuffer = '';
+  passcodeFails = 0;
+  // Set static texts
+  const title = $('passTitle');
+  if (title) title.textContent = 'Enter Passcode';
+  const emerg = $('emerg');
+  if (emerg) emerg.textContent = 'Emergency';
+  const cancel = $('passCancel');
+  if (cancel) cancel.textContent = 'Cancel';
+  // Clear hint
+  const hint = $('passHint');
+  if (hint) hint.textContent = '';
+  updateDots();
+  if (playSound) playClick();
+}
+
+/**
+ * Unlock to home (after passcode).
+ */
+export async function unlock() {
+  const pass = $('pass');
+  const lock = $('lock');
+  if (lock) removeClass(lock, 'away');
+  // Passcode screen visibility controlled by data-ctx via CSS
+  await goHome();
+  playConfirm();
+}
+
+/**
+ * Populate home screen widgets, grid, dock, and spotlight.
+ * Runs once on first transition to home.
+ */
+async function populateHomeScreen() {
+  // Icon map: app ID -> icon asset path
+  const iconMap = {
+    calendar: 'assets/icons/calendar.svg',
+    photos: 'assets/icons/photos.svg',
+    momento: 'assets/icons/instagram.svg',
+    camera: 'assets/icons/camera.svg',
+    maps: 'assets/icons/maps.svg',
+    clock: 'assets/icons/clock.svg',
+    notes: 'assets/icons/notes.svg',
+    web: 'assets/icons/safari.svg',
+    weather: 'assets/icons/weather.svg',
+    settings: 'assets/icons/settings.svg',
+    phone: 'assets/icons/phone.svg',
+    messages: 'assets/icons/ios-message.svg',
+    konek: 'assets/icons/konek-icon.svg',
+    music: 'assets/icons/apple-music.svg'
+  };
+
+  // Fetch and cache all icon SVGs
+  const iconCache = {};
+  for (const [appId, path] of Object.entries(iconMap)) {
+    try {
+      const res = await fetch(path);
+      if (res.ok) {
+        let svgText = await res.text();
+        // Ensure preserveAspectRatio is set for consistent scaling
+        if (!svgText.includes('preserveAspectRatio')) {
+          svgText = svgText.replace(/<svg([^>]*?)>/, '<svg$1 preserveAspectRatio="xMidYMid meet">');
+        }
+        // Namespace all IDs with appId prefix to prevent cross-icon collisions in shared DOM
+        const prefix = `${appId}-`;
+        const idMap = new Map();
+        // First pass: collect all id="..." values and assign prefixed names
+        svgText = svgText.replace(/\sid="([^"]+)"/g, (match, id) => {
+          const newId = `${prefix}${id}`;
+          idMap.set(id, newId);
+          return ` id="${newId}"`;
+        });
+        // Second pass: rewrite all fragment references to use prefixed IDs
+        // url(#id) in fill, stroke, mask, filter, etc.
+        svgText = svgText.replace(/url\(#([^)]+)\)/g, (match, id) => {
+          const newId = idMap.get(id);
+          return newId ? `url(#${newId})` : match;
+        });
+        // xlink:href="#id" and href="#id"
+        svgText = svgText.replace(/(xlink:href|href)="#([^"]+)"/g, (match, attr, id) => {
+          const newId = idMap.get(id);
+          return newId ? `${attr}="#${newId}"` : match;
+        });
+        // Finally, remove the root SVG's id attribute (now prefixed) to avoid any collision
+        svgText = svgText.replace(/(\s*<svg[^>]*\s)id="[^"]*"/, '$1');
+        // Remove explicit width/height on root SVG so CSS .ico svg { width: 100%; height: 100% } controls sizing
+        svgText = svgText.replace(/(\s*<svg[^>]*\s)width="[^"]*"/, '$1');
+        svgText = svgText.replace(/(\s*<svg[^>]*\s)height="[^"]*"/, '$1');
+        iconCache[appId] = svgText;
+      } else {
+        console.warn(`Failed to load icon: ${path}`);
+      }
+    } catch (e) {
+      console.warn(`Error loading icon ${path}:`, e);
+    }
+  }
+
+  // Helper to get icon HTML for an app
+  const getIconHtml = (appId) => {
+    const svg = iconCache[appId];
+    if (svg) {
+      // Ensure SVG has proper sizing - the CSS handles .ico svg { width: 36px; height: 36px; }
+      return `<span class="ico">${svg}</span>`;
+    }
+    // Fallback to generic placeholder
+    return `<span class="ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4" fill="none" stroke="currentColor" stroke-width="1.5"></rect></svg></span>`;
+  };
+
+  // Widgets
+  const widgets = $('widgets');
+  if (widgets) {
+    widgets.innerHTML = `
+      <div><button class="widget w-weather" data-app="weather"><span class="city">City</span><span class="deg">--°</span><span class="cond">Condition</span><span class="hl">High --° Low --°</span></button><span class="w-label">Weather</span></div>
+      <div><button class="widget w-cal" data-app="calendar"><span class="wd">Day</span><span class="dn">--</span><span class="wev" style="border-color:#ff9500"><b>Event</b><span>Today</span></span></button><span class="w-label">Calendar</span></div>
+    `;
+  }
+
+  // Grid apps in reference order
+  const grid = $('grid');
+  const gridOrder = [
+    { id: 'calendar', label: 'Calendar' },
+    { id: 'photos', label: 'Photos' },
+    { id: 'momento', label: 'Momento' },
+    { id: 'camera', label: 'Camera' },
+    { id: 'maps', label: 'Maps' },
+    { id: 'clock', label: 'Clock' },
+    { id: 'notes', label: 'Notes' },
+    { id: 'web', label: 'Browser' },
+    { id: 'weather', label: 'Weather' },
+    { id: 'settings', label: 'Settings' }
+  ];
+  if (grid) {
+    grid.innerHTML = gridOrder.map(app => `
+      <button class="app-ico" data-app="${app.id}">
+        ${getIconHtml(app.id)}
+        <span class="ico-label">${app.label}</span>
+      </button>
+    `).join('');
+  }
+
+  // Dock
+  const dock = $('dock');
+  const dockOrder = [
+    { id: 'phone', label: 'Phone' },
+    { id: 'messages', label: 'Messages' },
+    { id: 'konek', label: 'Konek' },
+    { id: 'music', label: 'Music' }
+  ];
+  if (dock) {
+    dock.innerHTML = dockOrder.map(app => `
+      <button class="app-ico" data-app="${app.id}">
+        ${getIconHtml(app.id)}
+        <span class="ico-label">${app.label}</span>
+      </button>
+    `).join('');
+  }
+
+  // Spotlight
+  const spot = $('spot');
+  if (spot) {
+    spot.textContent = 'Search';
+  }
+}
+
+/**
+ * Open an app by name.
+ */
+export function openApp(appName) {
+  const apps = $('apps');
+  if (!apps) return;
+  if (hasClass(apps, 'closing')) return;
+  if (getPhoneContext() !== 'home') return;
+
+  const launchers = { settings: settingsApp };
+  const launcher = launchers[appName];
+  if (!launcher) return;
+
+  launcher();
+  apps.hidden = false;
+  removeClass(apps, 'closing');
+  removeClass(apps, 'from-card');
+  addClass(apps, 'open');
+  hideNC();
+  hideBanner();
+  playClick();
+}
+
+/**
+ * Close current app, return to home.
+ */
+export async function closeApp() {
+  const apps = $('apps');
+  if (!apps) return;
+  if (hasClass(apps, 'closing')) return;
+
+  addClass(apps, 'closing');
+  await goHome();
+
+  setTimeout(() => {
+    removeClass(apps, 'open');
+    removeClass(apps, 'closing');
+    clear(apps);
+    apps.hidden = true;
+  }, 320);
+}
+
+/**
+ * Toggle flashlight (lock screen).
+ */
+function toggleFlashlight() {
+  const glow = $('glow');
+  const flashBtn = $('flashBtn');
+  if (!glow) return;
+  const on = !hasClass(glow, 'on');
+  toggleClass(glow, 'on', on);
+  if (flashBtn) toggleClass(flashBtn, 'on', on);
+}
+
+/**
+ * Open camera from lock screen.
+ */
+function openCamera() {
+  playClick();
+  showToast('Camera is disabled', 3000);
+}
+
+/**
+ * Get current story data for the active day.
+ */
+export function getStoryData() {
+  return getCurrentDayData();
+}
+
+/**
+ * Advance to next story day (1‑3).
+ */
+export function nextDay() {
+  const day = currentDay >= 3 ? 1 : currentDay + 1;
+  setCurrentDay(day);
+  saveState();
+  playNotify();
+  return day;
+}
+
+/**
+ * Check if audio is available.
+ */
+export function isAudioAvailable() {
+  return audioAvailable();
+}
+
+/**
+ * Clean up all event listeners.
+ */
+export function destroy() {
+  cleanupFns.forEach(fn => {
+    try { fn(); } catch (_) {}
+  });
+  cleanupFns = [];
+  initialized = false;
+}
+
+export { currentDay } from '../data/story.js';
