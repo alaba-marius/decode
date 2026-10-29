@@ -408,7 +408,7 @@
 .pass-foot { margin-top: auto; width: 100%; display: flex; justify-content: space-between; padding: 0 50px 52px; font-size: 16px; }
 
 /* Home screen widgets */
-#home { opacity: 0; pointer-events: none; transform: scale(1.12); transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.35s; }
+#home { opacity: 0; pointer-events: none; transform: scale(1.12); transition: transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.35s; position: absolute; inset: 0; transform-origin: 50% 0; }
 .phone[data-ctx="home"] #home, .phone[data-ctx="app"] #home { opacity: 1; pointer-events: auto; transform: none; }
 .phone[data-ctx="app"] #home { transform: scale(0.94); transition-duration: 0.45s; }
 
