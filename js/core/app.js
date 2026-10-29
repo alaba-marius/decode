@@ -479,7 +479,6 @@ export function showLockScreen() {
  * Navigate to home screen.
  */
 export async function goHome() {
-  setPhoneContext('home');
   hideNC();
   hideBanner();
   hideNavTip();
@@ -488,6 +487,7 @@ export async function goHome() {
     await populateHomeScreen();
     homePopulated = true;
   }
+  setPhoneContext('home');
   playClick();
 }
 
@@ -764,3 +764,11 @@ export function destroy() {
 }
 
 export { currentDay } from '../data/story.js';
+
+// Expose functions for testing
+if (typeof window !== 'undefined') {
+  window.showPasscode = showPasscode;
+  window.closeApp = closeApp;
+  window.goHome = goHome;
+  window.unlock = unlock;
+}
