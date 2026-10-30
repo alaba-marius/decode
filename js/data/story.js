@@ -108,6 +108,112 @@ export const STORY = {
         { id: 5, name: 'Service Provider', lastMsg: 'Welcome to your new account', time: '07:30', unread: 0, avatar: 'avatar5', isSMS: true },
       ],
     },
+    // Ref-compatible SMS conversations (nested messages + flow model)
+    sms: [
+      // Contact A — iMessage, static history
+      {
+        id: 'contact-a',
+        with: 'Contact A',
+        sms: false,
+        messages: [
+          { from: 'Contact A', text: 'Welcome to your new phone!', t: new Date(Date.now() - 86400000 * 3) },
+          { from: 'Me', text: 'Thanks! Getting used to it.', t: new Date(Date.now() - 86400000 * 3 + 600000) },
+          { from: 'Contact A', text: 'How\'s the new phone working out?', t: new Date(Date.now() - 86400000) },
+          { from: 'Me', text: 'Great! The camera is impressive.', t: new Date(Date.now() - 86400000 + 300000) },
+        ],
+        unread: 0,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
+      },
+      // Contact B — SMS, static history
+      {
+        id: 'contact-b',
+        with: 'Contact B',
+        sms: true,
+        messages: [
+          { from: 'Contact B', text: 'Let me know if you need help setting things up.', t: new Date(Date.now() - 86400000 * 3 + 300000) },
+          { from: 'Contact B', text: 'Photo shared: "Sunset at the park"', t: new Date(Date.now() - 86400000 + 51600000) },
+          { from: 'Me', text: 'Beautiful shot!', t: new Date(Date.now() - 86400000 + 51900000) },
+        ],
+        unread: 0,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
+      },
+      // Contact C — SMS, static history
+      {
+        id: 'contact-c',
+        with: 'Contact C',
+        sms: true,
+        messages: [
+          { from: 'Contact C', text: 'Did you see the update?', t: new Date(Date.now() - 86400000 * 2 + 36000000) },
+          { from: 'Me', text: 'Not yet. What changed?', t: new Date(Date.now() - 86400000 * 2 + 36300000) },
+          { from: 'Contact C', text: 'New features in the latest version.', t: new Date(Date.now() - 86400000 * 2 + 36600000) },
+        ],
+        unread: 1,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
+      },
+      // Contact D — SMS, static history
+      {
+        id: 'contact-d',
+        with: 'Contact D',
+        sms: true,
+        messages: [
+          { from: 'Contact D', text: 'Welcome to your new account', t: new Date(Date.now() - 86400000 * 3 + 27000000) },
+          { from: 'Me', text: 'Thanks for the recommendation!', t: new Date(Date.now() - 86400000 + 57600000) },
+        ],
+        unread: 0,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
+      },
+      // Contact E — SMS, interactive flow (all text/nodes/replies in story data)
+      {
+        id: 'contact-e',
+        with: 'Contact E',
+        sms: true,
+        messages: [
+          { from: 'Contact E', text: 'Hello.', t: new Date(Date.now() - 172800000) },
+          { from: 'Contact E', text: 'Are you there?', t: new Date(Date.now() - 600000) },
+        ],
+        unread: 1,
+        node: 'start',
+        queue: [],
+        busy: false,
+        field: '',
+        flow: {
+          start: {
+            replies: ['Can you talk?'],
+            options: [
+              { label: 'Sure', next: 'q1' },
+              { label: 'Later', next: 'end' },
+            ],
+          },
+          q1: {
+            replies: ['What do you need?', "It's quick."],
+            options: [
+              { label: 'OK', next: 'q2' },
+              { label: 'No', next: 'end' },
+            ],
+          },
+          q2: {
+            replies: ['Thanks.'],
+            options: [],
+          },
+          end: {
+            replies: [],
+            options: [],
+          },
+        },
+      },
+    ],
     koneks: {
       rooms: [
         { id: 1, name: 'Group Chat', type: 'group', lastMsg: 'Contact B: Lunch at 1pm?', time: '12:00', unread: 3, avatar: 'group1' },

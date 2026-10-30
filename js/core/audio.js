@@ -90,3 +90,101 @@ export function playNotify() {
 export function isAvailable() {
   return getContext() !== null;
 }
+
+/**
+ * Play SMS send tone (1250Hz triangle 50ms).
+ * @returns {Promise<void>}
+ */
+export function playSend() {
+  return playTone({ freq: 1250, dur: 0.05, gain: 0.02, type: 'triangle' });
+}
+
+/**
+ * Play SMS receive tone (1100Hz triangle 50ms).
+ * @returns {Promise<void>}
+ */
+export function playReceive() {
+  return playTone({ freq: 1100, dur: 0.05, gain: 0.02, type: 'triangle' });
+}
+
+/**
+ * Play keypad/DTMF tone for key index k.
+ * @param {number} k - Key index (0-9, *, #).
+ * @returns {Promise<void>}
+ */
+export function playKeypad(k) {
+  return playTone({ freq: 697 + k * 40, dur: 0.12, gain: 0.03 });
+}
+
+/**
+ * Play notification ding (two-tone sequence).
+ * @returns {Promise<void>}
+ */
+export async function playDing() {
+  await playTone({ freq: 1320, dur: 0.08, gain: 0.03 });
+  await playTone({ freq: 1760, dur: 0.14, gain: 0.03 });
+}
+
+/**
+ * Play Toki notification (two-tone triangle sequence).
+ * @returns {Promise<void>}
+ */
+export async function playToki() {
+  await playTone({ freq: 988, dur: 0.09, gain: 0.035, type: 'triangle' });
+  await playTone({ freq: 1319, dur: 0.16, gain: 0.035, type: 'triangle' });
+}
+
+/**
+ * Play passcode error tone (180Hz square 120ms).
+ * @returns {Promise<void>}
+ */
+export function playPasscodeError() {
+  return playTone({ freq: 180, dur: 0.12, gain: 0.04, type: 'square' });
+}
+
+/**
+ * Play call ring tone (425Hz 1s). Caller repeats externally.
+ * @returns {Promise<void>}
+ */
+export function playCallRing() {
+  return playTone({ freq: 425, dur: 1, gain: 0.035 });
+}
+
+/**
+ * Play voicemail beep (1000Hz 350ms).
+ * @returns {Promise<void>}
+ */
+export function playVoicemailBeep() {
+  return playTone({ freq: 1000, dur: 0.35, gain: 0.05 });
+}
+
+/**
+ * Play call end tone (two 480Hz tones).
+ * @returns {Promise<void>}
+ */
+export async function playCallEnd() {
+  await playTone({ freq: 480, dur: 0.15, gain: 0.03 });
+  await playTone({ freq: 480, dur: 0.15, gain: 0.03 });
+}
+
+/**
+ * Play incoming call ring sequence (4 tones at 180ms intervals).
+ * @returns {Promise<void>}
+ */
+export async function playIncomingCall() {
+  const tones = [659, 784, 988, 784];
+  for (let i = 0; i < tones.length; i++) {
+    await playTone({ freq: tones[i], dur: 0.18, gain: 0.03, type: 'triangle' });
+    if (i < tones.length - 1) {
+      await new Promise(r => setTimeout(r, 180));
+    }
+  }
+}
+
+/**
+ * Play delete tone (700Hz triangle 60ms).
+ * @returns {Promise<void>}
+ */
+export function playDelete() {
+  return playTone({ freq: 700, dur: 0.06, gain: 0.02, type: 'triangle' });
+}

@@ -1,0 +1,709 @@
+// js/apps/messages.js
+// Messages app — conversation list and thread view (Step 4a: list view + launcher)
+
+import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext } from '../core/render.js';
+import { STORY } from '../data/story.js';
+import { playClick, playSend, playDing, isAvailable } from '../core/audio.js';
+
+// Get SMS conversations from STORY.apps.sms
+const SMS_CONVERSATIONS = STORY.apps?.sms || [];
+
+const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+// Neutral avatar gradients (indexed per conversation, initials A–E).
+const AVATAR_GRADS = [
+  'linear-gradient(180deg,#f0d1a8,#9c7044)',
+  'linear-gradient(180deg,#aeaeb2,#636366)',
+  'linear-gradient(180deg,#b3cde0,#6b9bc4)',
+  'linear-gradient(180deg,#e2b8c9,#b96a88)',
+  'linear-gradient(180deg,#c9d8b4,#8faa6b)',
+];
+
+// Inline header icons (kept local to avoid reference story assets).
+const phoneSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+const videoSvg = '<svg viewBox="0 0 28 20"><rect x="1" y="3" width="18" height="14" rx="4" fill="currentColor"></rect><path d="M20.5 8.5 27 4.5v11l-6.5-4z" fill="currentColor"></svg>';
+
+// View stack for push/pop animations (mirrors settings.js)
+let viewStack = [];
+let viewTransitionBusy = false;
+
+// Sleep helper used by the smsChoose flow timing.
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+// Play a sound only when Web Audio is available; never block the UI on it.
+function play(fn) { if (isAvailable()) fn(); }
+
+// Delivery keys that must fire only once (deliverMessage { once }).
+const onceDelivered = new Set();
+
+function threadEl(id) {
+  return document.querySelector(`#apps .view.thread[data-conv="${id}"]`);
+}
+
+function renderBubbles(scrollEl, c) {
+  scrollEl.innerHTML = bubblesHTML(c);
+  scrollEl.scrollTop = scrollEl.scrollHeight;
+}
+
+// Chips render only for the current flow node once its replies are all
+// delivered and the thread is not busy.
+function renderChips(c, chipsEl, scrollEl, onPick) {
+  if (!chipsEl) return;
+  const node = c.node && c.flow ? c.flow[c.node] : null;
+  const replies = node ? node.replies : [];
+  const ready = (c.flowRepliesDelivered || 0) >= replies.length;
+  const opts = node ? node.options : null;
+  if (!opts || !opts.length || c.busy || !ready) {
+    chipsEl.hidden = true;
+    chipsEl.innerHTML = '';
+    return;
+  }
+  chipsEl.hidden = false;
+  opts.forEach((opt, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'chip';
+    btn.dataset.o = String(i);
+    btn.textContent = opt.label;
+    btn.addEventListener('click', () => onPick?.(opt));
+    chipsEl.appendChild(btn);
+  });
+  requestAnimationFrame(() => {
+    if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
+  });
+}
+
+function renderThreadView(c) {
+  const el = threadEl(c.id);
+  if (!el) return;
+  const scrollEl = el.querySelector('.scroll');
+  renderBubbles(scrollEl, c);
+  renderChips(c, el.querySelector('[data-chips]'), scrollEl);
+}
+
+// Deliver the current flow node's replies, then show its chips. Typing
+// indicator plus reference delays when the thread view is open; a plain
+// append with no delays (message lands at delayMs, unread raised) when
+// the thread is closed.
+function runNodeReplies(c, threadEl, scrollEl, onDone) {
+  const node = c.flow[c.node];
+  const replies = node ? node.replies : [];
+  const idx = c.flowRepliesDelivered || 0;
+  if (idx >= replies.length) {
+    c.busy = false;
+    onDone();
+    return;
+  }
+  c.flowRepliesDelivered = idx + 1;
+  const reply = replies[idx];
+  showTyping(threadEl);
+  sleep(900 + Math.min(3500, reply.length * 60)).then(() => {
+    hideTyping(threadEl);
+    c.messages.push({ from: c.with, text: reply, t: new Date() });
+    renderBubbles(scrollEl, c);
+    play(playDing); // reply bubble added — smsDeliver sounds ding() (1320+1760 Hz), not the 1100 Hz receive tone (that is tkDeliver/Toki)
+    runNodeReplies(c, threadEl, scrollEl, onDone);
+  });
+}
+
+/**
+ * Re-render a thread view's bubbles and reset scroll to the bottom.
+ * @param {Object} c - Conversation object
+ * @param {HTMLElement} threadView - The thread view element
+ * @param {HTMLElement} scrollEl - The thread's scroll container
+ */
+function renderThread(c, threadView, scrollEl) {
+  if (!scrollEl) return;
+  scrollEl.innerHTML = bubblesHTML(c);
+  scrollEl.scrollTop = scrollEl.scrollHeight;
+}
+
+/**
+ * Handle a chip pick in a flow thread: type the chosen text, send it as a Me
+ * bubble (send sound), then deliver replies and re-render chips for the next
+ * node. Reference timing: typeIn 42 ms/char, 280 ms pre-send wait, 3200 ms
+ * pre-reply wait, reply delay 900 + min(3500, len * 60) ms each.
+ * @param {Object} c - Conversation object
+ * @param {HTMLElement} threadView - The thread view element
+ * @param {HTMLElement} scrollEl - The thread's scroll container
+ * @param {HTMLElement} chipsEl - The chips container
+ * @param {Object} opt - The chosen flow option
+ */
+async function chooseChip(c, threadView, scrollEl, chipsEl, opt) {
+  if (c.busy) return;
+  c.busy = true;
+  chipsEl.hidden = true;
+  chipsEl.innerHTML = '';
+
+  const fieldEl = threadView.querySelector('.ftxt');
+  const placeholder = fieldEl ? fieldEl.textContent : '';
+
+  // Type the chosen text into the composer field at the reference speed
+  // (42 ms/char). While c.field is non-empty the field shows it with the
+  // .typing state (reference renderField), cleared after the 280 ms pre-send
+  // wait when the field returns to its placeholder.
+  if (fieldEl) {
+    fieldEl.textContent = '';
+    fieldEl.classList.add('typing');
+    for (const ch of opt.label) {
+      fieldEl.textContent += ch;
+      await sleep(42);
+    }
+  }
+  await sleep(280);
+
+  c.messages.push({ from: 'Me', text: opt.label, t: new Date() });
+  if (fieldEl) {
+    fieldEl.textContent = placeholder;
+    fieldEl.classList.remove('typing');
+  }
+  renderThread(c, threadView, scrollEl);
+  play(playSend); // Me bubble sent
+
+  // Reference gap before replies, then advance to the next node and let
+  // runNodeReplies deliver its replies (typing if open, plain if closed).
+  await sleep(3200);
+  c.node = opt.next || (c.queue || []).shift() || null;
+  c.flowRepliesDelivered = 0;
+  runNodeReplies(c, threadView, scrollEl, () => {
+    c.busy = false;
+    renderChips(c, chipsEl, scrollEl, (o) => chooseChip(c, threadView, scrollEl, chipsEl, o));
+  });
+}
+
+/**
+ * Push a new view onto the stack with push-in animation (420ms).
+ * @param {string} html - HTML string for the new view
+ * @param {Function} wireFn - Function to wire event handlers for the new view
+ */
+function pushView(html, wireFn, animate = true) {
+  const apps = $('apps');
+  if (!apps) return;
+
+  const newView = document.createElement('div');
+  newView.innerHTML = html.trim();
+  const viewEl = newView.firstElementChild;
+
+  if (!animate) {
+    // Deep-linked view: pushed directly, no push-in animation and no list flash
+    viewStack.push(viewEl);
+    apps.appendChild(viewEl);
+    if (wireFn) wireFn(viewEl);
+    return;
+  }
+
+  if (viewTransitionBusy) return;
+  viewTransitionBusy = true;
+  viewEl.classList.add('push-in');
+
+  if (viewStack.length > 0) {
+    viewStack[viewStack.length - 1].classList.add('push-under');
+  }
+
+  apps.appendChild(viewEl);
+  viewStack.push(viewEl);
+
+  if (wireFn) wireFn(viewEl);
+
+  setTimeout(() => {
+    viewEl.classList.remove('push-in');
+    if (viewStack.length > 1) {
+      viewStack[viewStack.length - 2].classList.remove('push-under');
+    }
+    viewTransitionBusy = false;
+  }, 420);
+}
+
+/**
+ * Pop the top view with pop-out animation (340ms).
+ */
+function popView() {
+  if (viewTransitionBusy || viewStack.length <= 1) return;
+  viewTransitionBusy = true;
+
+  const topView = viewStack[viewStack.length - 1];
+  const underView = viewStack[viewStack.length - 2];
+
+  topView.classList.add('pop-out');
+  underView.classList.add('pop-reveal');
+
+  setTimeout(() => {
+    topView.remove();
+    viewStack.pop();
+    underView.classList.remove('pop-reveal');
+    viewTransitionBusy = false;
+  }, 340);
+}
+
+/**
+ * Reset view stack to just the main view.
+ */
+function resetViewStack(mainViewEl) {
+  while (viewStack.length > 1) {
+    viewStack.pop().remove();
+  }
+  viewStack[0] = mainViewEl;
+  viewTransitionBusy = false;
+}
+
+/**
+ * List-view time label, reference format:
+ * today → clock time; yesterday → "Yesterday"; within 6 days → weekday ("Wednesday");
+ * older → short numeric date. Today's time, everything else a relative day.
+ * @param {Date} t
+ * @returns {string}
+ */
+function formatTime(t) {
+  const now = new Date();
+  if (sameDay(t, now)) return t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
+  if (sameDay(t, yesterday)) return 'Yesterday';
+  if (now - t < 6 * 864e5) return t.toLocaleDateString(undefined, { weekday: 'long' });
+  return t.toLocaleDateString(undefined, { day: 'numeric', month: 'numeric', year: '2-digit' });
+}
+
+/**
+ * Get last message preview text.
+ * @param {Array} messages
+ * @returns {string}
+ */
+function getLastMessage(messages) {
+  if (!messages || messages.length === 0) return '';
+  const last = messages[messages.length - 1];
+  const prefix = last.from === 'Me' ? 'You: ' : '';
+  return `${prefix}${last.text}`;
+}
+
+/**
+ * True when two timestamps fall on the same calendar day.
+ * @param {Date} a
+ * @param {Date} b
+ */
+function sameDay(a, b) {
+  return a.toDateString() === b.toDateString();
+}
+
+/**
+ * Day separator label for a timestamp, e.g. "Oct 27".
+ * @param {Date} d
+ */
+function dayLabel(d) {
+  const now = new Date();
+  const day = sameDay(d, now) ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'long' });
+  const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  return `<b>${day}</b> ${time}`;
+}
+
+/**
+ * HH:MM AM/PM from a Date — reference `hm` format for the Read status line
+ * (e.g. "4:55 PM"), matching the date separators in dayLabel.
+ * @param {Date} d
+ */
+function hm12(d) {
+  const h = d.getHours(), m = d.getMinutes();
+  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/**
+ * Build one bubble row HTML. `tail` marks the last bubble in a same-sender run.
+ * @param {Object} m - Message object
+ * @param {Object} c - Conversation object (for sms bubble color)
+ * @param {boolean} tail
+ */
+function bubbleHTML(m, c, tail) {
+  const me = m.from === 'Me';
+  const sender = me ? 'me' : 'them';
+  const bc = me ? `b me${c.sms ? ' sms' : ''}` : 'b them';
+
+  if (m.img) {
+    return `<button class="b-img ${sender}" data-img="${m.img}" aria-label="Photo"></button>`;
+  }
+  if (m.open) {
+    return `<div class="tlink" data-open="${JSON.stringify(m.open)}">${m.text}</div>`;
+  }
+  return `<div class="${bc}${tail ? ' tail' : ''}">${m.text}</div>`;
+}
+
+/**
+ * Build all thread bubbles: day separators, rows, tails, and the Read status line.
+ * @param {Object} c - Conversation object
+ * @returns {string}
+ */
+function bubblesHTML(c) {
+  const parts = [];
+  let prev = null;
+
+  c.messages.forEach((m, i) => {
+    const next = c.messages[i + 1];
+    const tail = !next || next.from !== m.from;
+    // `end` closes a same-sender run: the last bubble of the run, plus the
+    // bubble right before a day separator or a gap over 1 hour (even when the
+    // next message is from the same sender). One .b-row per bubble only.
+    const end = tail || (!!next && (!sameDay(m.t, next.t) || next.t - m.t > 3600e3));
+
+    if (!prev || !sameDay(prev.t, m.t) || m.t - prev.t > 3600e3) {
+      parts.push(`<div class="day">${dayLabel(m.t)}</div>`);
+    }
+
+    parts.push(`<div class="b-row ${m.from === 'Me' ? 'me' : 'them'}${m.open ? ' lk' : ''}${end ? ' end' : ''}">${bubbleHTML(m, c, tail)}</div>`);
+    prev = m;
+  });
+
+  // Status line: iMessage (non-SMS) threads, last message from Me — Read at +2 min
+  const finalMsg = c.messages[c.messages.length - 1];
+  if (!c.sms && finalMsg && finalMsg.from === 'Me') {
+    const readTime = new Date(finalMsg.t.getTime() + 120000);
+    parts.push(`<div class="status-line"><b>Read</b> ${hm12(readTime)}</div>`);
+  }
+
+  return parts.join('');
+}
+
+/**
+ * Show the typing indicator (three dots) at the bottom of a thread view.
+ * @param {HTMLElement} threadEl - The thread view element
+ */
+function showTyping(threadEl) {
+  if (!threadEl || threadEl.querySelector('.typing')) return;
+  const scroll = threadEl.querySelector('.scroll');
+  if (!scroll) return;
+  const typing = document.createElement('div');
+  typing.className = 'typing';
+  typing.innerHTML = '<i></i><i></i><i></i>';
+  scroll.appendChild(typing);
+  scroll.scrollTop = scroll.scrollHeight;
+}
+
+/**
+ * Hide the typing indicator in a thread view.
+ * @param {HTMLElement} threadEl
+ */
+function hideTyping(threadEl) {
+  if (!threadEl) return;
+  const typing = threadEl.querySelector('.typing');
+  if (typing) typing.remove();
+}
+
+/**
+ * Build conversation list row HTML.
+ * @param {Object} c - Conversation object from STORY.sms
+ * @returns {string}
+ */
+function rowHTML(c, i) {
+  const lastMsg = getLastMessage(c.messages);
+  const timeStr = c.messages.length ? formatTime(c.messages[c.messages.length - 1].t) : '';
+  const unread = c.unread ? '' : 'off';
+  const initial = String.fromCharCode(65 + i);
+  const grad = AVATAR_GRADS[i % AVATAR_GRADS.length];
+
+  return `
+    <button class="row" data-conv="${c.id}">
+      <span class="unread ${unread}" aria-hidden="true"></span>
+      <span class="av" style="width:44px;height:44px;font-size:16px;background:${grad}">${initial}</span>
+      <div class="row-main">
+        <div class="row-top">
+          <b>${esc(c.with)}</b>
+          <span class="row-time">${esc(timeStr)}</span>
+          <svg class="chev" viewBox="0 0 8 13"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M1.5 1.5 6.5 6.5 1.5 11.5"/></svg>
+        </div>
+        <div class="row-sub two">${esc(lastMsg)}</div>
+      </div>
+    </button>
+  `;
+}
+
+/**
+ * Render the conversation list view.
+ * @param {string} openWith - Optional conversation ID to deep-link directly to thread
+ */
+function renderListView(openWith) {
+  const apps = $('apps');
+  if (!apps) return;
+
+  const conversations = SMS_CONVERSATIONS;
+  const rowsHTML = conversations.map(rowHTML).join('');
+
+  const html = `
+    <div class="view" data-view="messages-list">
+      <header class="nav">
+        <div class="nav-row">
+          <div class="nav-l"></div>
+          <div class="nav-t">Messages</div>
+          <div class="nav-r">
+            <span class="icon-btn" aria-label="Compose">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 13.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5.5"/><path d="M18.2 3.3a1.9 1.9 0 0 1 2.7 2.7L12 14.9l-3.5.8.8-3.5z"/></svg>
+            </span>
+          </div>
+        </div>
+      </header>
+      <div class="scroll">
+        <h1 class="large-title">Messages</h1>
+        <div class="search">
+          <svg viewBox="0 0 16 16"><circle cx="6.8" cy="6.8" r="5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m10.6 10.6 3.8 3.8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          <span>Search</span>
+        </div>
+        <div class="list">${rowsHTML}</div>
+      </div>
+    </div>
+  `;
+
+  setHTML(apps, html);
+  const mainView = apps.querySelector('[data-view="messages-list"]');
+  resetViewStack(mainView);
+  wireListView(openWith);
+}
+
+/**
+ * Wire event handlers for the list view.
+ * @param {string} openWith - Optional conversation ID to deep-link
+ */
+function wireListView(openWith) {
+  const apps = $('apps');
+  if (!apps) return;
+
+  // Row click handlers (always attached so the list stays usable after
+  // popping back from a deep-linked thread)
+  const rows = apps.querySelectorAll('[data-conv]');
+  rows.forEach(row => {
+    row.addEventListener('click', () => {
+      playClick();
+      const convId = row.getAttribute('data-conv');
+      const conv = SMS_CONVERSATIONS.find(c => c.id === convId);
+      if (conv) {
+        conv.unread = 0;
+        // refreshHome() would update dock badge — stub for now
+        pushView(threadViewHTML(conv), (el) => wireThreadView(el, conv));
+      }
+    });
+  });
+
+  // Nav scroll: .nav gets .solid when scrollTop > 36
+  const scrollEl = apps.querySelector('.scroll');
+  const navEl = apps.querySelector('.nav');
+  if (scrollEl && navEl) {
+    scrollEl.addEventListener('scroll', () => {
+      navEl.classList.toggle('solid', scrollEl.scrollTop > 36);
+    });
+  }
+
+  // Handle deep-link: open the thread directly, no list flash, no animation
+  if (openWith) {
+    const conv = SMS_CONVERSATIONS.find(c => c.id === openWith);
+    if (conv) {
+      conv.unread = 0;
+      const row = apps.querySelector('[data-conv="' + openWith + '"]');
+      const unreadSpan = row && row.querySelector('.unread');
+      if (unreadSpan) unreadSpan.className = 'unread off';
+      pushView(threadViewHTML(conv), (el) => wireThreadView(el, conv), false);
+      return;
+    }
+  }
+}
+
+/**
+ * Build thread view HTML: header (back, contact, call), bubble scroll, composer.
+ * @param {Object} c - Conversation object
+ * @returns {string}
+ */
+function threadViewHTML(c) {
+  const tIdx = SMS_CONVERSATIONS.indexOf(c);
+  const idx = tIdx >= 0 ? tIdx : 0;
+  const initial = String.fromCharCode(65 + idx);
+  const grad = AVATAR_GRADS[idx % AVATAR_GRADS.length];
+  return `
+    <div class="view thread" data-view="messages-thread" data-conv="${c.id}">
+      <header class="nav thread-nav solid">
+        <div class="nav-row">
+          <div class="nav-l">
+            <button class="back" data-back><svg viewBox="0 0 12 21"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M10 2 2 10.5 10 19"/></svg></button>
+          </div>
+          <button class="thread-who" data-info>
+            <span class="av" style="width:42px;height:42px;font-size:15px;background:${grad}">${initial}</span>
+            <span>${esc(c.with)}<svg viewBox="0 0 6 10"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M1 1l4 4-4 4"/></svg></span>
+          </button>
+          <div class="nav-r">
+            <button class="call icon-btn" data-call aria-label="Call">${c.sms ? phoneSvg : videoSvg}</button>
+          </div>
+        </div>
+      </header>
+      <div class="scroll" style="flex:1;overflow-y:auto;">${bubblesHTML(c)}</div>
+      <div class="composer">
+        <div class="sms-chips" data-chips hidden></div>
+        <div class="cbar">
+          <span class="plus">+</span>
+          <div class="field" data-field>
+            <div class="ftxt">${c.sms ? 'Text Message' : 'Message'}</div>
+            <svg class="mic" data-mic aria-label="Mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M6 11a6 6 0 0 0 12 0M12 17v3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+/**
+ * Wire event handlers for thread view.
+ * @param {HTMLElement} threadView - The thread view element
+ * @param {Object} c - Conversation object
+ */
+function wireThreadView(threadView, c) {
+  if (!threadView) return;
+
+  // Back button -> pop (340ms)
+  const backBtn = threadView.querySelector('[data-back]');
+  if (backBtn) {
+    backBtn.addEventListener('click', () => {
+      playClick();
+      popView();
+    });
+  }
+
+  // Contact header click -> contact view stub
+  const infoEl = threadView.querySelector('[data-info]');
+  if (infoEl) {
+    infoEl.addEventListener('click', () => {
+      playClick();
+      openContact(c.with);
+    });
+  }
+
+  // Call button -> call stub
+  const callBtn = threadView.querySelector('[data-call]');
+  if (callBtn) {
+    callBtn.addEventListener('click', () => {
+      playClick();
+      startCall(c.with);
+    });
+  }
+
+  // Link bubbles -> goTo stub
+  threadView.querySelectorAll('[data-open]').forEach(el => {
+    el.addEventListener('click', () => {
+      try {
+        const open = JSON.parse(el.getAttribute('data-open'));
+        goTo(open[0], open[1]);
+      } catch (e) { /* ignore malformed link data */ }
+    });
+  });
+
+  // Image bubbles -> photo viewer stub
+  threadView.querySelectorAll('[data-img]').forEach(el => {
+    el.addEventListener('click', () => {
+      playClick();
+      openPhoto(el.getAttribute('data-img'));
+    });
+  });
+
+  // Auto-scroll to bottom on render
+  const scrollEl = threadView.querySelector('.scroll');
+  if (scrollEl) {
+    scrollEl.scrollTop = scrollEl.scrollHeight;
+  }
+
+  // Choice chips (Contact E flow): render when a flow node is current and the
+  // thread is not busy. A chip pick sends the chosen text as a Me bubble and
+  // removes the chips. Typing, replies and sounds are added in Part C.
+  const chipsEl = threadView.querySelector('[data-chips]');
+
+  renderChips(c, chipsEl, scrollEl, (opt) => chooseChip(c, threadView, scrollEl, chipsEl, opt));
+
+  // Keep the scroll bottom padding in sync with the composer height (reference
+  // fitPad: padding-bottom = composer.offsetHeight + 14; 92px idle, grows
+  // while typing or when chips show), re-checked on composer resize.
+  const composer = threadView.querySelector('.composer');
+  const fitPad = () => {
+    if (composer) scrollEl.style.paddingBottom = `${Math.round(composer.offsetHeight) + 14}px`;
+  };
+  fitPad();
+  if (window.ResizeObserver) new ResizeObserver(fitPad).observe(composer);
+
+  // Nav scroll: .thread-nav gets .solid when scrollTop > 36
+  const navEl = threadView.querySelector('.thread-nav');
+  if (scrollEl && navEl) {
+    scrollEl.addEventListener('scroll', () => {
+      navEl.classList.toggle('solid', scrollEl.scrollTop > 36);
+    });
+  }
+}
+
+/**
+ * Stubs — out of scope for this pass (wired in later steps).
+ */
+function startCall() { /* call screen — not implemented */ }
+function openContact() { /* contact view — not implemented */ }
+function goTo() { /* link target — not implemented */ }
+function openPhoto() { /* photo viewer — not implemented */ }
+
+/**
+ * Launch the Messages app.
+ * @param {string} openWith - Optional conversation ID to open directly
+ * Called from app.js openApp('messages', openWith).
+ */
+export function messagesApp(openWith) {
+  const apps = $('apps');
+  if (!apps) return;
+
+  renderListView(openWith);
+
+  apps.hidden = false;
+  removeClass(apps, 'closing');
+  removeClass(apps, 'from-card');
+  addClass(apps, 'open');
+  setPhoneContext('app');
+}
+
+/**
+ * Deliver a message to a thread from outside the flow. Raises unread and
+ * renders live if the thread view is open. `once` keys are delivered once.
+ * @param {string} threadId
+ * @param {string} message
+ * @param {Object} opts - { once: key } for one-off delivery
+ */
+export function deliverMessage(threadId, message, opts = {}) {
+  if (opts.once) {
+    if (onceDelivered.has(opts.once)) return;
+    onceDelivered.add(opts.once);
+  }
+  const c = SMS_CONVERSATIONS.find(t => t.id === threadId);
+  if (!c) return;
+  c.messages.push({ from: c.with, text: message, t: new Date() });
+  c.unread = (c.unread || 0) + 1;
+  if (!threadEl(threadId)) play(playDing); // notification: lands while thread closed
+  renderThreadView(c);
+}
+
+/**
+ * Start a flow node after delayMs. Open thread: typing indicator, reference
+ * delays, reply bubbles, then chips. Closed thread: messages land exactly at
+ * delayMs with no typing delays and count as unread.
+ * @param {string} threadId
+ * @param {string} nodeId
+ * @param {number} delayMs
+ */
+export function startFlow(threadId, nodeId, delayMs) {
+  setTimeout(() => {
+    const c = SMS_CONVERSATIONS.find(t => t.id === threadId);
+    if (!c || !c.flow || !c.flow[nodeId]) return;
+    c.node = nodeId;
+    c.flowRepliesDelivered = 0;
+    const el = threadEl(threadId);
+    const open = !!el;
+    const scrollEl = open ? el.querySelector('.scroll') : null;
+    const replies = (c.flow[nodeId] && c.flow[nodeId].replies) || [];
+    if (!open) {
+      replies.forEach(reply => {
+        c.messages.push({ from: c.with, text: reply, t: new Date() });
+        c.unread = (c.unread || 0) + 1;
+      });
+      play(playDing); // notification: messages land while thread closed
+      return;
+    }
+    c.busy = true;
+    runNodeReplies(c, el, scrollEl, () => {
+      c.busy = false;
+      const chipsEl2 = el.querySelector('[data-chips]');
+      renderChips(c, chipsEl2, scrollEl, (o) => chooseChip(c, el, scrollEl, chipsEl2, o));
+    });
+  }, delayMs);
+}
+
