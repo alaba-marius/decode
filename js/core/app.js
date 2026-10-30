@@ -15,6 +15,7 @@ import {
 } from './render.js';
 import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/story.js';
 import { settingsApp } from '../apps/settings.js';
+import { messagesApp } from '../apps/messages.js';
 
 // Internal state
 let initialized = false;
@@ -155,7 +156,7 @@ export function saveState() {
  */
 function updateClock() {
   const now = new Date();
-  const hh = String(now.getHours()).padStart(2, '0');
+  const hh = String(now.getHours() % 12 || 12);
   const mm = String(now.getMinutes()).padStart(2, '0');
   const timeStr = `${hh}:${mm}`;
   setStatusTime(timeStr);
@@ -668,17 +669,17 @@ async function populateHomeScreen() {
 /**
  * Open an app by name.
  */
-export function openApp(appName) {
+export function openApp(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (hasClass(apps, 'closing')) return;
   if (getPhoneContext() !== 'home') return;
 
-  const launchers = { settings: settingsApp };
+  const launchers = { settings: settingsApp, messages: messagesApp };
   const launcher = launchers[appName];
   if (!launcher) return;
 
-  launcher();
+  launcher(arg);
   apps.hidden = false;
   removeClass(apps, 'closing');
   removeClass(apps, 'from-card');
