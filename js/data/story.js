@@ -179,6 +179,7 @@ export const STORY = {
         busy: false,
         field: '',
         avatar: null,
+        avatarIcon: true,
         flow: {
           start: {
             replies: ["Help me, please."],
@@ -234,7 +235,7 @@ export const STORY = {
         queue: [],
         busy: false,
         field: '',
-        avatar: null,
+        avatar: 'assets/images/nien-iMessage.jpg',
       },
       // DO NOT REPLY — iMessage conversation
       {
@@ -264,7 +265,7 @@ export const STORY = {
         queue: [],
         busy: false,
         field: '',
-        avatar: null,
+        avatar: 'assets/images/sohyun-iMesage.jpg',
       },
       // chaechae — iMessage conversation
       {

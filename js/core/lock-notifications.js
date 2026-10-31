@@ -11,6 +11,10 @@ import { STORY, getCurrentDayData } from '../data/story.js';
  */
 const iMessageIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="a" x1="60" x2="60" y2="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5cf777"></stop><stop offset="1" stop-color="#0dbc29"></stop></linearGradient></defs><rect width="120" height="120" fill="url(#a)" rx="26"></rect><path fill="#fefefe" d="M60.51,21.51c-24.3,0-44,16.12-44,36,0,12.64,8,23.75,20,30.17a2,2,0,0,1,1,2.46,18,18,0,0,1-5.55,7.3,1,1,0,0,0,.81,1.76,35.84,35.84,0,0,0,14.54-6,3.92,3.92,0,0,1,3.07-.71,53.51,53.51,0,0,0,10.15,1c24.3,0,44-16.12,44-36S84.81,21.51,60.51,21.51Z"></path></svg>`;
 
+// iOS-style generic person silhouette for contacts without a profile picture
+// (gradient-circle avatar with an icon instead of a letter).
+const personIcon = `<svg viewBox="0 0 24 24" width="24" height="24" fill="white"><circle cx="12" cy="8" r="5"/><path d="M6 13 Q12 23 18 13 V11 H6 Z"/></svg>`;
+
 /**
  * Escape HTML special characters.
  */
@@ -125,6 +129,7 @@ export function buildNotifications() {
         time: lastMsg.t.getTime(),
         open: ['messages', c.id],
         avatar: c.avatar,
+        avatarIcon: c.avatarIcon,
       };
     }
 
@@ -172,6 +177,11 @@ export function renderLockNotificationCard(notif) {
   let avatarStyle = '';
   if (notif.avatar) {
     avatarInner = `<img src="${esc(notif.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+  } else if (notif.avatarIcon) {
+    const avatarIndex = getAvatarIndex(notif.id);
+    const avatarGrad = NOTIF_AVATAR_GRADS[avatarIndex];
+    avatarInner = personIcon;
+    avatarStyle = ` style="background:${avatarGrad}"`;
   } else {
     const avatarIndex = getAvatarIndex(notif.id);
     const avatarGrad = NOTIF_AVATAR_GRADS[avatarIndex];

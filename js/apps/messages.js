@@ -46,6 +46,10 @@ function formatAgo(t) {
 const phoneSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
 const videoSvg = '<svg viewBox="0 0 28 20"><rect x="1" y="3" width="18" height="14" rx="4" fill="currentColor"></rect><path d="M20.5 8.5 27 4.5v11l-6.5-4z" fill="currentColor"></svg>';
 
+// iOS-style generic person silhouette for contacts without a profile picture
+// (gradient-circle avatar with an icon instead of a letter).
+const personSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="white"><circle cx="12" cy="8" r="5"/><path d="M6 13 Q12 23 18 13 V11 H6 Z"/></svg>';
+
 // View stack for push/pop animations (mirrors settings.js)
 let viewStack = [];
 let viewTransitionBusy = false;
@@ -429,6 +433,9 @@ function rowHTML(c, i) {
     avatarHTML = `<span class="av" style="width:44px;height:44px;overflow:hidden;border-radius:50%;background:none;">
       <img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;">
     </span>`;
+  } else if (c.avatarIcon) {
+    const grad = AVATAR_GRADS[i % AVATAR_GRADS.length];
+    avatarHTML = `<span class="av" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:${grad}">${personSvg}</span>`;
   } else {
     const initial = String.fromCharCode(65 + i);
     const grad = AVATAR_GRADS[i % AVATAR_GRADS.length];
@@ -563,6 +570,9 @@ function threadViewHTML(c) {
     avatarHTML = `<span class="av" style="width:42px;height:42px;overflow:hidden;border-radius:50%;background:none;">
       <img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;">
     </span>`;
+  } else if (c.avatarIcon) {
+    const grad = AVATAR_GRADS[idx % AVATAR_GRADS.length];
+    avatarHTML = `<span class="av" style="width:42px;height:42px;display:flex;align-items:center;justify-content:center;background:${grad}">${personSvg}</span>`;
   } else {
     const initial = String.fromCharCode(65 + idx);
     const grad = AVATAR_GRADS[idx % AVATAR_GRADS.length];
