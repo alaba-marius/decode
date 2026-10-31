@@ -33,6 +33,57 @@ export const STORY = {
       { album: 'Favorites', count: 8, cover: 'photo2' },
       { album: 'Screenshots', count: 12, cover: 'photo3' },
     ],
+    // Lock screen - display notifications after language selection
+    lockNotifs: [
+      {
+        id: 'unknown-number',
+        app: 'messages',
+        title: 'Unknown Number',
+        body: 'Faster.',
+        ago: '5 min ago',
+        open: ['messages', 'unknown-number'],
+      },
+      {
+        id: 'managernim',
+        app: 'messages',
+        title: 'managernim',
+        body: 'REPLY ASAP XINYU',
+        ago: '5 hrs ago',
+        open: ['messages', 'managernim'],
+      },
+      {
+        id: 'bff-4ever',
+        app: 'messages',
+        title: 'bff 4ever!!',
+        body: 'baks????? kinakabahan ako sayo ha',
+        ago: '10 hrs ago',
+        open: ['messages', 'bff-4ever'],
+      },
+      {
+        id: 'do-not-reply',
+        app: 'messages',
+        title: 'DO NOT REPLY',
+        body: 'hey i\'m worried about you',
+        ago: '8 hrs ago',
+        open: ['messages', 'do-not-reply'],
+      },
+      {
+        id: 'lover',
+        app: 'messages',
+        title: 'lover',
+        body: 'text me back okay?',
+        ago: '1d ago',
+        open: ['messages', 'lover'],
+      },
+      {
+        id: 'chaechae',
+        app: 'messages',
+        title: 'chaechae',
+        body: 'I\'m sorry ate T_T',
+        ago: '2d ago',
+        open: ['messages', 'chaechae'],
+      },
+    ],
   },
 
   // Day 2: More activity
@@ -110,70 +161,6 @@ export const STORY = {
     },
     // Ref-compatible SMS conversations (nested messages + flow model)
     sms: [
-      // Contact A — iMessage, static history
-      {
-        id: 'contact-a',
-        with: 'Contact A',
-        sms: false,
-        messages: [
-          { from: 'Contact A', text: 'Welcome to your new phone!', t: new Date(Date.now() - 86400000 * 3) },
-          { from: 'Me', text: 'Thanks! Getting used to it.', t: new Date(Date.now() - 86400000 * 3 + 600000) },
-          { from: 'Contact A', text: 'How\'s the new phone working out?', t: new Date(Date.now() - 86400000) },
-          { from: 'Me', text: 'Great! The camera is impressive.', t: new Date(Date.now() - 86400000 + 300000) },
-        ],
-        unread: 0,
-        node: null,
-        queue: [],
-        busy: false,
-        field: '',
-      },
-      // Contact B — SMS, static history
-      {
-        id: 'contact-b',
-        with: 'Contact B',
-        sms: true,
-        messages: [
-          { from: 'Contact B', text: 'Let me know if you need help setting things up.', t: new Date(Date.now() - 86400000 * 3 + 300000) },
-          { from: 'Contact B', text: 'Photo shared: "Sunset at the park"', t: new Date(Date.now() - 86400000 + 51600000) },
-          { from: 'Me', text: 'Beautiful shot!', t: new Date(Date.now() - 86400000 + 51900000) },
-        ],
-        unread: 0,
-        node: null,
-        queue: [],
-        busy: false,
-        field: '',
-      },
-      // Contact C — SMS, static history
-      {
-        id: 'contact-c',
-        with: 'Contact C',
-        sms: true,
-        messages: [
-          { from: 'Contact C', text: 'Did you see the update?', t: new Date(Date.now() - 86400000 * 2 + 36000000) },
-          { from: 'Me', text: 'Not yet. What changed?', t: new Date(Date.now() - 86400000 * 2 + 36300000) },
-          { from: 'Contact C', text: 'New features in the latest version.', t: new Date(Date.now() - 86400000 * 2 + 36600000) },
-        ],
-        unread: 1,
-        node: null,
-        queue: [],
-        busy: false,
-        field: '',
-      },
-      // Contact D — SMS, static history
-      {
-        id: 'contact-d',
-        with: 'Contact D',
-        sms: true,
-        messages: [
-          { from: 'Contact D', text: 'Welcome to your new account', t: new Date(Date.now() - 86400000 * 3 + 27000000) },
-          { from: 'Me', text: 'Thanks for the recommendation!', t: new Date(Date.now() - 86400000 + 57600000) },
-        ],
-        unread: 0,
-        node: null,
-        queue: [],
-        busy: false,
-        field: '',
-      },
       // Unknown Number — SMS, interactive flow (owner's Day 1 story)
       {
         id: 'unknown-number',
@@ -183,9 +170,11 @@ export const STORY = {
         messages: [
           { from: 'Unknown Number', text: 'Unlock it.', t: new Date(Date.now() - 172800000) },
           { from: 'Unknown Number', text: 'Faster.', t: new Date(Date.now() - 300000) },
+          { from: 'Unknown Number', text: 'She\'s murdered.', t: new Date(Date.now() - 210000) },
         ],
-        unread: 1,
-        node: null,
+        unread: 0,
+        node: 'start',
+        flowRepliesDelivered: 0,
         queue: [],
         busy: false,
         field: '',
@@ -193,28 +182,98 @@ export const STORY = {
           start: {
             replies: ["Help me, please."],
             options: [
-              { label: 'This isn’t my phone', next: 'a2' },
-              { label: 'Hindi ako ’to.', next: 'a2' },
+              { label: "This isn't my phone", next: 'a2' },
+              { label: 'Hindi ako \'to.', next: 'a2' },
               { label: 'This is not mine.', next: 'a2' },
             ],
           },
           a2: {
-            replies: ["She’s murdered.", "Ikaw lang makakatulong sa’kin.", "And you know why."],
+            replies: ["She's murdered.", "Ikaw lang makakatulong sa'kin.", "And you know why."],
             options: [
-              { label: 'Prank ba ’to?', next: 'a3' },
+              { label: 'Prank ba \'to?', next: 'a3' },
             ],
           },
           a3: {
-            replies: ['Xinyu is dead.', 'Please, tulungan mo ako.', "From now on, you’re alive and you’re her."],
+            replies: ['Xinyu is dead.', 'Please, tulungan mo ako.', "From now on, you're alive and you're her."],
             options: [
               { label: 'Okay.', next: 'a4' },
             ],
           },
           a4: {
-            replies: ["I’ll guide you so they won’t get suspicious.", 'Stall time for me, please.'],
+            replies: ["I'll guide you so they won't get suspicious.", 'Stall time for me, please.'],
             options: [],
           },
         },
+      },
+      // managernim — iMessage conversation
+      {
+        id: 'managernim',
+        with: 'managernim',
+        sms: false,
+        messages: [
+          { from: 'managernim', text: 'REPLY ASAP XINYU', t: new Date(Date.now() - 18000000) }, // 5 hrs ago
+        ],
+        unread: 1,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
+      },
+      // bff 4ever!! — iMessage conversation
+      {
+        id: 'bff-4ever',
+        with: 'bff 4ever!!',
+        sms: false,
+        messages: [
+          { from: 'bff 4ever!!', text: 'baks????? kinakabahan ako sayo ha', t: new Date(Date.now() - 360000000) }, // 10 hrs ago
+        ],
+        unread: 1,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
+      },
+      // DO NOT REPLY — iMessage conversation
+      {
+        id: 'do-not-reply',
+        with: 'DO NOT REPLY',
+        sms: false,
+        messages: [
+          { from: 'DO NOT REPLY', text: 'hey i\'m worried about you', t: new Date(Date.now() - 28800000) }, // 8 hrs ago
+        ],
+        unread: 1,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
+      },
+      // lover — iMessage conversation
+      {
+        id: 'lover',
+        with: 'lover',
+        sms: false,
+        messages: [
+          { from: 'lover', text: 'text me back okay?', t: new Date(Date.now() - 86400000) }, // 1d ago
+        ],
+        unread: 1,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
+      },
+      // chaechae — iMessage conversation
+      {
+        id: 'chaechae',
+        with: 'chaechae',
+        sms: false,
+        messages: [
+          { from: 'chaechae', text: 'I\'m sorry ate T_T', t: new Date(Date.now() - 172800000) }, // 2d ago
+        ],
+        unread: 1,
+        node: null,
+        queue: [],
+        busy: false,
+        field: '',
       },
     ],
     koneks: {
