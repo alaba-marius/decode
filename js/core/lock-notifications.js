@@ -3,7 +3,7 @@
 // Builds notification cards, manages lifecycle, handles events via delegation.
 import { $, qa } from './render.js';
 import { playDing } from './audio.js';
-import { getCurrentDayData } from '../data/story.js';
+import { STORY, getCurrentDayData } from '../data/story.js';
 
 /**
  * Get the iOS Messages icon SVG — reuses the same ios-message.svg asset
@@ -60,6 +60,89 @@ function getAvatarIndex(id) {
 }
 
 /**
+ * Format relative time for lock notifications (e.g., "5 min ago", "2d ago").
+ * Mirrors the formatAgo helper in messages.js so notifications stay
+ independent of the Messages module (avoids a circular import).
+ * @param {Date} t - The timestamp to format
+ * @returns {string} Relative time string
+ */
+function formatAgo(t) {
+  const now = new Date();
+  const diffMs = now - t;
+
+  const minutes = Math.floor(diffMs / 60000);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return minutes === 1 ? '1 min ago' : `${minutes} min ago`;
+  if (hours < 24) return hours === 1 ? '1 hr ago' : `${hours} hrs ago`;
+  if (days < 30) return days === 1 ? '1d ago' : `${days}d ago`;
+
+  return t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
+
+/**
+ * Set of thread IDs that have received post-Day-1 messages.
+ * Notifications for these threads use dynamic conversation data;
+ * untouched threads fall back to static Day 1 lockNotifs,
+ * preserving their original body and historical timestamp.
+ */
+const dynamicConversations = new Set();
+
+/**
+ * Mark a conversation as having received a new (post-Day-1) message,
+ * so its lock notification uses dynamic data from then on.
+ * @param {string} threadId
+ */
+export function setConversationDynamic(threadId) {
+  dynamicConversations.add(threadId);
+}
+
+/**
+ * Build notification entries from conversation data.
+ * Untouched conversations fall back to static Day 1 lockNotifs.
+ * Sorted by latest message timestamp, newest first.
+ * @returns {Array}
+ */
+export function buildNotifications() {
+  const conversations = STORY.apps?.sms || [];
+  const dayData = getCurrentDayData();
+  const staticNotifs = dayData.lockNotifs || [];
+
+  return conversations.map(c => {
+    const staticNotif = staticNotifs.find(n => n.id === c.id);
+    const lastMsg = c.messages[c.messages.length - 1];
+    const isDynamic = dynamicConversations.has(c.id);
+
+    if (isDynamic && lastMsg) {
+      return {
+        id: c.id,
+        app: 'messages',
+        title: c.with,
+        body: lastMsg.text,
+        ago: formatAgo(lastMsg.t),
+        time: lastMsg.t.getTime(),
+        open: ['messages', c.id],
+        avatar: c.avatar,
+      };
+    }
+
+    // Static Day 1 fallback — preserve original content and timestamp
+    return {
+      id: c.id,
+      app: 'messages',
+      title: staticNotif?.title || c.with,
+      body: staticNotif?.body || '',
+      ago: staticNotif?.ago || '',
+      time: lastMsg ? lastMsg.t.getTime() : 0,
+      open: staticNotif?.open || ['messages', c.id],
+      avatar: c.avatar,
+    };
+  }).sort((a, b) => b.time - a.time);
+}
+
+/**
  * Build the app icon overlay for a notification.
  * For Messages, shows green iMessage icon.
  */
@@ -81,15 +164,26 @@ function buildAppIcon(app) {
 export function renderLockNotificationCard(notif) {
   const appIcon = buildAppIcon(notif.app);
 
-  // Generate avatar based on thread ID for consistent styling
-  const avatarIndex = getAvatarIndex(notif.id);
-  const avatarGrad = NOTIF_AVATAR_GRADS[avatarIndex];
-  const initials = getInitials(notif.title);
+  // Build avatar: use contact profile picture if available, else gradient initials.
+  // The avatar source comes from the conversation object (single source of truth),
+  // never hardcoded here. Falls back to gradient initials for contacts without a
+  // profile picture.
+  let avatarInner;
+  let avatarStyle = '';
+  if (notif.avatar) {
+    avatarInner = `<img src="${esc(notif.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
+  } else {
+    const avatarIndex = getAvatarIndex(notif.id);
+    const avatarGrad = NOTIF_AVATAR_GRADS[avatarIndex];
+    const initials = getInitials(notif.title);
+    avatarInner = `<span class="n-avatar-initials">${initials}</span>`;
+    avatarStyle = ` style="background:${avatarGrad}"`;
+  }
 
   // Build avatar with iMessage icon overlay
   const avatar = `
-    <span class="n-avatar" style="background:${avatarGrad}">
-      <span class="n-avatar-initials">${initials}</span>
+    <span class="n-avatar"${avatarStyle}>
+      ${avatarInner}
       <span class="n-app-badge">${appIcon}</span>
     </span>
   `;
@@ -110,8 +204,10 @@ export function renderLockNotificationCard(notif) {
 }
 
 /**
- * Render all lock notifications from story data.
- * Cards are PREPENDED (newest on top).
+ * Render all lock notifications from conversation data.
+ * Cards are appended in sorted order (newest on top).
+ * Untouched conversations show static Day 1 content;
+ * conversations with new messages show dynamic preview/timestamp/avatar.
  */
 export function renderLockNotifications() {
   const lockNotifsEl = $('lockNotifs');
@@ -120,13 +216,12 @@ export function renderLockNotifications() {
   // Clear existing notifications
   lockNotifsEl.innerHTML = '';
 
-  const dayData = getCurrentDayData();
-  const lockNotifs = dayData.lockNotifs || [];
+  const notifs = buildNotifications();
 
-  // Render each notification card at the top (prepend)
-  lockNotifs.forEach(notif => {
+  // Render each notification card in sorted order (newest first)
+  notifs.forEach(notif => {
     const cardHTML = renderLockNotificationCard(notif);
-    lockNotifsEl.insertAdjacentHTML('afterbegin', cardHTML);
+    lockNotifsEl.insertAdjacentHTML('beforeend', cardHTML);
   });
 }
 

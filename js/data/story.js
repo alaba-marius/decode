@@ -178,6 +178,7 @@ export const STORY = {
         queue: [],
         busy: false,
         field: '',
+        avatar: null,
         flow: {
           start: {
             replies: ["Help me, please."],
@@ -218,6 +219,7 @@ export const STORY = {
         queue: [],
         busy: false,
         field: '',
+        avatar: null,
       },
       // bff 4ever!! — iMessage conversation
       {
@@ -232,6 +234,7 @@ export const STORY = {
         queue: [],
         busy: false,
         field: '',
+        avatar: null,
       },
       // DO NOT REPLY — iMessage conversation
       {
@@ -246,6 +249,7 @@ export const STORY = {
         queue: [],
         busy: false,
         field: '',
+        avatar: null,
       },
       // lover — iMessage conversation
       {
@@ -260,6 +264,7 @@ export const STORY = {
         queue: [],
         busy: false,
         field: '',
+        avatar: null,
       },
       // chaechae — iMessage conversation
       {
@@ -274,6 +279,7 @@ export const STORY = {
         queue: [],
         busy: false,
         field: '',
+        avatar: null,
       },
     ],
     koneks: {

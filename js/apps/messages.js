@@ -2,7 +2,7 @@
 // Messages app — conversation list and thread view (Step 4a: list view + launcher)
 
 import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext, getPhoneContext, showBanner } from '../core/render.js';
-import { addLockNotification } from '../core/lock-notifications.js';
+import { renderLockNotifications, setConversationDynamic } from '../core/lock-notifications.js';
 import { STORY } from '../data/story.js';
 import { playClick, playSend, playDing, isAvailable } from '../core/audio.js';
 
@@ -421,13 +421,24 @@ function rowHTML(c, i) {
   const lastMsg = getLastMessage(c.messages);
   const timeStr = c.messages.length ? formatTime(c.messages[c.messages.length - 1].t) : '';
   const unread = c.unread ? '' : 'off';
-  const initial = String.fromCharCode(65 + i);
-  const grad = AVATAR_GRADS[i % AVATAR_GRADS.length];
+
+  // Avatar: contact profile picture if set, else gradient initials.
+  // Uses the same avatar source as lock-screen notifications (single source of truth).
+  let avatarHTML;
+  if (c.avatar) {
+    avatarHTML = `<span class="av" style="width:44px;height:44px;overflow:hidden;border-radius:50%;background:none;">
+      <img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;">
+    </span>`;
+  } else {
+    const initial = String.fromCharCode(65 + i);
+    const grad = AVATAR_GRADS[i % AVATAR_GRADS.length];
+    avatarHTML = `<span class="av" style="width:44px;height:44px;font-size:16px;background:${grad}">${initial}</span>`;
+  }
 
   return `
     <button class="row" data-conv="${c.id}">
       <span class="unread ${unread}" aria-hidden="true"></span>
-      <span class="av" style="width:44px;height:44px;font-size:16px;background:${grad}">${initial}</span>
+      ${avatarHTML}
       <div class="row-main">
         <div class="row-top">
           <b>${esc(c.with)}</b>
@@ -544,8 +555,20 @@ function wireListView(openWith) {
 function threadViewHTML(c) {
   const tIdx = SMS_CONVERSATIONS.indexOf(c);
   const idx = tIdx >= 0 ? tIdx : 0;
-  const initial = String.fromCharCode(65 + idx);
-  const grad = AVATAR_GRADS[idx % AVATAR_GRADS.length];
+
+  // Avatar: contact profile picture if set, else gradient initials.
+  // Uses the same avatar source as lock-screen notifications (single source of truth).
+  let avatarHTML;
+  if (c.avatar) {
+    avatarHTML = `<span class="av" style="width:42px;height:42px;overflow:hidden;border-radius:50%;background:none;">
+      <img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;">
+    </span>`;
+  } else {
+    const initial = String.fromCharCode(65 + idx);
+    const grad = AVATAR_GRADS[idx % AVATAR_GRADS.length];
+    avatarHTML = `<span class="av" style="width:42px;height:42px;font-size:15px;background:${grad}">${initial}</span>`;
+  }
+
   return `
     <div class="view thread" data-view="messages-thread" data-conv="${c.id}">
       <header class="nav thread-nav solid">
@@ -554,7 +577,7 @@ function threadViewHTML(c) {
             <button class="back" data-back><svg viewBox="0 0 12 21"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M10 2 2 10.5 10 19"/></svg></button>
           </div>
           <button class="thread-who" data-info>
-            <span class="av" style="width:42px;height:42px;font-size:15px;background:${grad}">${initial}</span>
+            ${avatarHTML}
             <span>${esc(c.with)}<svg viewBox="0 0 6 10"><path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M1 1l4 4-4 4"/></svg></span>
           </button>
           <div class="nav-r">
@@ -708,23 +731,28 @@ export function deliverMessage(threadId, message, opts = {}) {
 
   const ctx = getPhoneContext();
   const isLocked = ctx === 'lock' || ctx === 'pass';
+  const threadWasOpen = !!threadEl(threadId);
 
-  if (!threadEl(threadId)) {
+  if (!threadWasOpen) {
     play(playDing); // notification: lands while thread closed
-
-    // Show lock notification card if on lock/passcode screen
-    if (isLocked && c.with) {
-      addLockNotification({
-        id: `${c.id}-hint`,
-        app: 'messages',
-        title: c.with,
-        body: message,
-        ago: formatAgo(msgTime),
-        open: ['messages', c.id]
-      }, { animate: true });
-    }
   }
+
+  // Mark conversation as dynamic so its lock notification uses latest message data.
+  // Re-render notifications when on lock/pass screen so the preview, timestamp,
+  // and ordering reflect the new message immediately.
+  setConversationDynamic(c.id);
+  if (isLocked) {
+    renderLockNotifications();
+  }
+
   renderThreadView(c);
+
+  // Re-render the list view if currently visible so ordering stays synced
+  // with the notifications stack (newest conversation first).
+  const apps = $('apps');
+  if (apps && apps.querySelector('[data-view="messages-list"]')) {
+    renderListView();
+  }
 }
 
 /**
@@ -748,12 +776,22 @@ export function startFlow(threadId, nodeId, delayMs) {
     const open = !!el;
     const scrollEl = open ? el.querySelector('.scroll') : null;
     const replies = (c.flow[nodeId] && c.flow[nodeId].replies) || [];
+    const ctx = getPhoneContext();
+    const isLocked = ctx === 'lock' || ctx === 'pass';
     if (!open) {
       replies.forEach(reply => {
         c.messages.push({ from: c.with, text: reply, t: new Date() });
         c.unread = (c.unread || 0) + 1;
       });
       c.flowRepliesDelivered = replies.length; // mark delivered so chips show on open
+
+      // Mark conversation as dynamic and refresh lock notifications so the
+      // preview, timestamp, and ordering reflect the new replies.
+      setConversationDynamic(threadId);
+      if (isLocked) {
+        renderLockNotifications();
+      }
+
       play(playDing); // notification: messages land while thread closed
       return;
     }
@@ -768,5 +806,19 @@ export function startFlow(threadId, nodeId, delayMs) {
 
 // Expose flow control for automation/testing
 if (typeof window !== 'undefined') {
-  window.__kn = { startFlow, deliverMessage };
+  window.__kn = { startFlow, deliverMessage, setContactAvatar };
+}
+
+/**
+ * Set (or replace) a contact's profile picture. The new picture automatically
+ * appears in both the Messages app and that contact's lock-screen notifications,
+ * since both read from the same conversation.avatar source.
+ * @param {string} threadId
+ * @param {string|null} avatarUrl - Image URL or null to clear (gradient fallback)
+ */
+export function setContactAvatar(threadId, avatarUrl) {
+  const c = SMS_CONVERSATIONS.find(t => t.id === threadId);
+  if (c) {
+    c.avatar = avatarUrl;
+  }
 }
