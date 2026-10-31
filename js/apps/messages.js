@@ -36,6 +36,11 @@ function play(fn) { if (isAvailable()) fn(); }
 // Delivery keys that must fire only once (deliverMessage { once }).
 const onceDelivered = new Set();
 
+// Flow nodes already started per thread (startFlow is a no-op for a node
+// already started on a given thread — prevents duplicates when the real
+// passcode triggers startFlow and a test also calls it manually).
+const startedNodes = new Set();
+
 function threadEl(id) {
   return document.querySelector(`#apps .view.thread[data-conv="${id}"]`);
 }
@@ -600,7 +605,7 @@ function wireThreadView(threadView, c) {
     scrollEl.scrollTop = scrollEl.scrollHeight;
   }
 
-  // Choice chips (Contact E flow): render when a flow node is current and the
+  // Choice chips (Unknown Number flow): render when a flow node is current and the
   // thread is not busy. A chip pick sends the chosen text as a Me bubble and
   // removes the chips. Typing, replies and sounds are added in Part C.
   const chipsEl = threadView.querySelector('[data-chips]');
@@ -684,6 +689,9 @@ export function startFlow(threadId, nodeId, delayMs) {
   setTimeout(() => {
     const c = SMS_CONVERSATIONS.find(t => t.id === threadId);
     if (!c || !c.flow || !c.flow[nodeId]) return;
+    const fnKey = threadId + '|' + nodeId;
+    if (startedNodes.has(fnKey)) return;
+    startedNodes.add(fnKey);
     c.node = nodeId;
     c.flowRepliesDelivered = 0;
     const el = threadEl(threadId);
@@ -695,6 +703,7 @@ export function startFlow(threadId, nodeId, delayMs) {
         c.messages.push({ from: c.with, text: reply, t: new Date() });
         c.unread = (c.unread || 0) + 1;
       });
+      c.flowRepliesDelivered = replies.length; // mark delivered so chips show on open
       play(playDing); // notification: messages land while thread closed
       return;
     }
@@ -707,3 +716,7 @@ export function startFlow(threadId, nodeId, delayMs) {
   }, delayMs);
 }
 
+// Expose flow control for automation/testing
+if (typeof window !== 'undefined') {
+  window.__kn = { startFlow, deliverMessage };
+}
