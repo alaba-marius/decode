@@ -15,7 +15,7 @@ import {
 } from './render.js';
 import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/story.js';
 import { settingsApp } from '../apps/settings.js';
-import { messagesApp } from '../apps/messages.js';
+import { messagesApp, deliverMessage, startFlow } from '../apps/messages.js';
 
 // Internal state
 let initialized = false;
@@ -24,6 +24,7 @@ let passcodeBuffer = '';
 let passcodeFails = 0;
 let homePopulated = false;
 let wallpaperVersion = 0;
+let flowStarted = false;
 
 /**
  * Initialize the phone simulator.
@@ -344,6 +345,11 @@ async function submitPasscode() {
 
   // Incorrect code – increment fails, shake dots and reset after brief delay
   passcodeFails++;
+  // Deliver hint message after N wrong attempts (data-driven from story.js)
+  const hintThread = STORY.apps.sms.find(t => t.id === 'unknown-number');
+  if (hintThread && hintThread.hint && passcodeFails === hintThread.hint.afterFails) {
+    deliverMessage('unknown-number', hintThread.hint.text, { once: 'passcode-hint' });
+  }
   const dots = $('dots');
   if (dots) {
     dots.classList.add('shake');
@@ -529,6 +535,11 @@ export async function unlock() {
   // Passcode screen visibility controlled by data-ctx via CSS
   await goHome();
   playConfirm();
+  // Start Day 1 flow once per page load
+  if (!flowStarted) {
+    flowStarted = true;
+    startFlow('unknown-number', 'start', 1000);
+  }
 }
 
 /**

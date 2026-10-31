@@ -174,41 +174,44 @@ export const STORY = {
         busy: false,
         field: '',
       },
-      // Contact E — SMS, interactive flow (all text/nodes/replies in story data)
+      // Unknown Number — SMS, interactive flow (owner's Day 1 story)
       {
-        id: 'contact-e',
-        with: 'Contact E',
+        id: 'unknown-number',
+        with: 'Unknown Number',
         sms: true,
+        hint: { text: '0525', afterFails: 1 },
         messages: [
-          { from: 'Contact E', text: 'Hello.', t: new Date(Date.now() - 172800000) },
-          { from: 'Contact E', text: 'Are you there?', t: new Date(Date.now() - 600000) },
+          { from: 'Unknown Number', text: 'Unlock it.', t: new Date(Date.now() - 172800000) },
+          { from: 'Unknown Number', text: 'Faster.', t: new Date(Date.now() - 300000) },
         ],
         unread: 1,
-        node: 'start',
+        node: null,
         queue: [],
         busy: false,
         field: '',
         flow: {
           start: {
-            replies: ['Can you talk?'],
+            replies: ["Help me, please."],
             options: [
-              { label: 'Sure', next: 'q1' },
-              { label: 'Later', next: 'end' },
+              { label: 'This isn’t my phone', next: 'a2' },
+              { label: 'Hindi ako ’to.', next: 'a2' },
+              { label: 'This is not mine.', next: 'a2' },
             ],
           },
-          q1: {
-            replies: ['What do you need?', "It's quick."],
+          a2: {
+            replies: ["She’s murdered.", "Ikaw lang makakatulong sa’kin.", "And you know why."],
             options: [
-              { label: 'OK', next: 'q2' },
-              { label: 'No', next: 'end' },
+              { label: 'Prank ba ’to?', next: 'a3' },
             ],
           },
-          q2: {
-            replies: ['Thanks.'],
-            options: [],
+          a3: {
+            replies: ['Xinyu is dead.', 'Please, tulungan mo ako.', "From now on, you’re alive and you’re her."],
+            options: [
+              { label: 'Okay.', next: 'a4' },
+            ],
           },
-          end: {
-            replies: [],
+          a4: {
+            replies: ["I’ll guide you so they won’t get suspicious.", 'Stall time for me, please.'],
             options: [],
           },
         },
