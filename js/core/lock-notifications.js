@@ -13,7 +13,7 @@ const iMessageIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 1
 
 // iOS-style generic person silhouette for contacts without a profile picture
 // (gradient-circle avatar with an icon instead of a letter).
-const personIcon = `<svg viewBox="0 0 24 24" width="24" height="24" fill="white"><circle cx="12" cy="8" r="5"/><path d="M6 13 Q12 23 18 13 V11 H6 Z"/></svg>`;
+const personIcon = `<svg viewBox="0 0 135 135" width="100%" height="100%" fill="#fff" aria-hidden="true"><ellipse cx="67" cy="51" rx="24.5" ry="25.5"/><path d="M25 105C25 95 42 89 67 89C92 89 109 95 109 105C109 116 92 125 67 125C42 125 25 116 25 105Z"/></svg>`;
 
 /**
  * Escape HTML special characters.
@@ -143,6 +143,7 @@ export function buildNotifications() {
       time: lastMsg ? lastMsg.t.getTime() : 0,
       open: staticNotif?.open || ['messages', c.id],
       avatar: c.avatar,
+      avatarIcon: c.avatarIcon,
     };
   }).sort((a, b) => b.time - a.time);
 }
@@ -175,13 +176,12 @@ export function renderLockNotificationCard(notif) {
   // profile picture.
   let avatarInner;
   let avatarStyle = '';
+  let avatarClass = '';
   if (notif.avatar) {
     avatarInner = `<img src="${esc(notif.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
   } else if (notif.avatarIcon) {
-    const avatarIndex = getAvatarIndex(notif.id);
-    const avatarGrad = NOTIF_AVATAR_GRADS[avatarIndex];
+    avatarClass = ' av-default';
     avatarInner = personIcon;
-    avatarStyle = ` style="background:${avatarGrad}"`;
   } else {
     const avatarIndex = getAvatarIndex(notif.id);
     const avatarGrad = NOTIF_AVATAR_GRADS[avatarIndex];
@@ -192,7 +192,7 @@ export function renderLockNotificationCard(notif) {
 
   // Build avatar with iMessage icon overlay
   const avatar = `
-    <span class="n-avatar"${avatarStyle}>
+    <span class="n-avatar${avatarClass}"${avatarStyle}>
       ${avatarInner}
       <span class="n-app-badge">${appIcon}</span>
     </span>

@@ -48,7 +48,7 @@ const videoSvg = '<svg viewBox="0 0 28 20"><rect x="1" y="3" width="18" height="
 
 // iOS-style generic person silhouette for contacts without a profile picture
 // (gradient-circle avatar with an icon instead of a letter).
-const personSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="white"><circle cx="12" cy="8" r="5"/><path d="M6 13 Q12 23 18 13 V11 H6 Z"/></svg>';
+const personSvg = '<svg viewBox="0 0 135 135" width="100%" height="100%" fill="#fff" aria-hidden="true"><ellipse cx="67" cy="51" rx="24.5" ry="25.5"/><path d="M25 105C25 95 42 89 67 89C92 89 109 95 109 105C109 116 92 125 67 125C42 125 25 116 25 105Z"/></svg>';
 
 // View stack for push/pop animations (mirrors settings.js)
 let viewStack = [];
@@ -434,8 +434,7 @@ function rowHTML(c, i) {
       <img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;">
     </span>`;
   } else if (c.avatarIcon) {
-    const grad = AVATAR_GRADS[i % AVATAR_GRADS.length];
-    avatarHTML = `<span class="av" style="width:44px;height:44px;display:flex;align-items:center;justify-content:center;background:${grad}">${personSvg}</span>`;
+    avatarHTML = `<span class="av av-default" style="width:44px;height:44px;">${personSvg}</span>`;
   } else {
     const initial = String.fromCharCode(65 + i);
     const grad = AVATAR_GRADS[i % AVATAR_GRADS.length];
@@ -571,8 +570,7 @@ function threadViewHTML(c) {
       <img src="${esc(c.avatar)}" alt="" style="width:100%;height:100%;object-fit:cover;">
     </span>`;
   } else if (c.avatarIcon) {
-    const grad = AVATAR_GRADS[idx % AVATAR_GRADS.length];
-    avatarHTML = `<span class="av" style="width:42px;height:42px;display:flex;align-items:center;justify-content:center;background:${grad}">${personSvg}</span>`;
+    avatarHTML = `<span class="av av-default" style="width:42px;height:42px;">${personSvg}</span>`;
   } else {
     const initial = String.fromCharCode(65 + idx);
     const grad = AVATAR_GRADS[idx % AVATAR_GRADS.length];

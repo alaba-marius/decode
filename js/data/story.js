@@ -221,6 +221,7 @@ export const STORY = {
         busy: false,
         field: '',
         avatar: null,
+        avatarIcon: true,
       },
       // bff 4ever!! — iMessage conversation
       {
@@ -251,6 +252,7 @@ export const STORY = {
         busy: false,
         field: '',
         avatar: null,
+        avatarIcon: true,
       },
       // lover — iMessage conversation
       {
@@ -281,6 +283,7 @@ export const STORY = {
         busy: false,
         field: '',
         avatar: null,
+        avatarIcon: true,
       },
     ],
     koneks: {
