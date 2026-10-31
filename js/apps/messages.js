@@ -1,7 +1,8 @@
 // js/apps/messages.js
 // Messages app — conversation list and thread view (Step 4a: list view + launcher)
 
-import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext } from '../core/render.js';
+import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext, getPhoneContext, showBanner } from '../core/render.js';
+import { addLockNotification } from '../core/lock-notifications.js';
 import { STORY } from '../data/story.js';
 import { playClick, playSend, playDing, isAvailable } from '../core/audio.js';
 
@@ -18,6 +19,28 @@ const AVATAR_GRADS = [
   'linear-gradient(180deg,#e2b8c9,#b96a88)',
   'linear-gradient(180deg,#c9d8b4,#8faa6b)',
 ];
+
+/**
+ * Format relative time for lock notifications (e.g., "5 min ago", "2d ago").
+ * @param {Date} t - The timestamp to format
+ * @returns {string} Relative time string
+ */
+function formatAgo(t) {
+  const now = new Date();
+  const diffMs = now - t;
+
+  const minutes = Math.floor(diffMs / 60000);
+  const hours = Math.floor(minutes / 60);
+  const days = Math.floor(hours / 24);
+
+  if (minutes < 1) return 'now';
+  if (minutes < 60) return minutes === 1 ? '1 min ago' : `${minutes} min ago`;
+  if (hours < 24) return hours === 1 ? '1 hr ago' : `${hours} hrs ago`;
+  if (days < 30) return days === 1 ? '1d ago' : `${days}d ago`;
+
+  // For older messages, use date
+  return t.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+}
 
 // Inline header icons (kept local to avoid reference story assets).
 const phoneSvg = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
@@ -425,7 +448,12 @@ function renderListView(openWith) {
   const apps = $('apps');
   if (!apps) return;
 
-  const conversations = SMS_CONVERSATIONS;
+  // Sort by latest message timestamp, newest first
+  const conversations = [...SMS_CONVERSATIONS].sort((a, b) => {
+    const aLast = a.messages[a.messages.length - 1]?.t || 0;
+    const bLast = b.messages[b.messages.length - 1]?.t || 0;
+    return bLast - aLast;
+  });
   const rowsHTML = conversations.map(rowHTML).join('');
 
   const html = `
@@ -476,6 +504,9 @@ function wireListView(openWith) {
       const conv = SMS_CONVERSATIONS.find(c => c.id === convId);
       if (conv) {
         conv.unread = 0;
+        // Mark the row's unread dot as read immediately
+        const unreadSpan = row.querySelector('.unread');
+        if (unreadSpan) unreadSpan.className = 'unread off';
         // refreshHome() would update dock badge — stub for now
         pushView(threadViewHTML(conv), (el) => wireThreadView(el, conv));
       }
@@ -671,9 +702,28 @@ export function deliverMessage(threadId, message, opts = {}) {
   }
   const c = SMS_CONVERSATIONS.find(t => t.id === threadId);
   if (!c) return;
-  c.messages.push({ from: c.with, text: message, t: new Date() });
+  const msgTime = new Date();
+  c.messages.push({ from: c.with, text: message, t: msgTime });
   c.unread = (c.unread || 0) + 1;
-  if (!threadEl(threadId)) play(playDing); // notification: lands while thread closed
+
+  const ctx = getPhoneContext();
+  const isLocked = ctx === 'lock' || ctx === 'pass';
+
+  if (!threadEl(threadId)) {
+    play(playDing); // notification: lands while thread closed
+
+    // Show lock notification card if on lock/passcode screen
+    if (isLocked && c.with) {
+      addLockNotification({
+        id: `${c.id}-hint`,
+        app: 'messages',
+        title: c.with,
+        body: message,
+        ago: formatAgo(msgTime),
+        open: ['messages', c.id]
+      }, { animate: true });
+    }
+  }
   renderThreadView(c);
 }
 

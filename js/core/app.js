@@ -16,6 +16,10 @@ import {
 import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/story.js';
 import { settingsApp } from '../apps/settings.js';
 import { messagesApp, deliverMessage, startFlow } from '../apps/messages.js';
+import {
+  renderLockNotifications,
+  wireLockNotifications
+} from './lock-notifications.js';
 
 // Internal state
 let initialized = false;
@@ -25,6 +29,9 @@ let passcodeFails = 0;
 let homePopulated = false;
 let wallpaperVersion = 0;
 let flowStarted = false;
+
+// Notification tap target (set when a notification is tapped, cleared on unlock)
+let pendingOpen = null;
 
 /**
  * Initialize the phone simulator.
@@ -131,6 +138,15 @@ export function init() {
       wallPhotoEl.classList.remove('no-anim');
     }
   });
+
+  // Render lock screen notifications if at lock screen
+  // Use a timeout to ensure showPasscode is defined (it's hoisted but we need to be safe)
+  setTimeout(() => {
+    if (getPhoneContext() === 'lock') {
+      renderLockNotifications();
+      wireLockNotifications(showPasscode, (open) => { pendingOpen = open; });
+    }
+  }, 0);
 }
 
 /**
@@ -469,6 +485,7 @@ function wireBackButton() {
 
 /**
  * Return to lock screen from passcode.
+ * Clears pending notification tap and re-renders notifications.
  */
 export function showLockScreen() {
   const pass = $('pass');
@@ -479,6 +496,14 @@ export function showLockScreen() {
   setPhoneContext('lock');
   passcodeBuffer = '';
   passcodeFails = 0;
+
+  // Clear pending open action (notification tap was cancelled)
+  clearPendingOpenAction();
+
+  // Re-render lock notifications with showPasscode reference
+  renderLockNotifications();
+  wireLockNotifications(showPasscode, (open) => { pendingOpen = open; });
+
   // No sound for Cancel on passcode screen
 }
 
@@ -527,6 +552,7 @@ export function showPasscode(playSound = true) {
 
 /**
  * Unlock to home (after passcode).
+ * If pendingOpen is set (from notification tap), opens the target app/thread.
  */
 export async function unlock() {
   const pass = $('pass');
@@ -535,11 +561,74 @@ export async function unlock() {
   // Passcode screen visibility controlled by data-ctx via CSS
   await goHome();
   playConfirm();
+
+  // Handle notification tap target
+  if (pendingOpen) {
+    const [appName, threadId] = pendingOpen;
+    clearPendingOpenAction();
+    clearLockNotificationForThread(threadId);
+
+    // Open the Messages app with deep link to thread
+    // Note: flowStarted guard below will still run for normal unlock,
+    // but notification taps need the flow to start too since goHome() doesn't
+    // set flowStarted = true when called as part of notification unlock
+    setTimeout(() => {
+      openApp(appName, threadId);
+    }, 1000);
+
+    // Start the flow for notification unlock if the thread has a flow
+    // (threading shows typing indicator, delivers replies)
+    if (!flowStarted && appName === 'messages') {
+      flowStarted = true;
+      startFlow(threadId, 'start', 1000);
+    }
+
+    return;
+  }
+
   // Start Day 1 flow once per page load
   if (!flowStarted) {
     flowStarted = true;
     startFlow('unknown-number', 'start', 1000);
   }
+}
+
+/**
+ * Clear a lock notification card when its thread is opened.
+ * @param {string} threadId - The thread ID to clear
+ */
+function clearLockNotificationForThread(threadId) {
+  const lockNotifs = $('#lockNotifs');
+  if (!lockNotifs) return;
+
+  // Clear notification with exact id match (pre-existing)
+  const card = lockNotifs.querySelector(`[data-notif-id="${threadId}"]`);
+  if (card) {
+    card.remove();
+    return;
+  }
+
+  // Also check for -hint suffix (dynamically created notifications)
+  const hintCard = lockNotifs.querySelector(`[data-notif-id="${threadId}-hint"]`);
+  if (hintCard) {
+    hintCard.remove();
+  }
+}
+
+/**
+ * Set pending notification open action.
+ * Called when tapping a notification card before showing passcode.
+ * @param {Array} open - [appName, threadId]
+ */
+export function setPendingOpenAction(open) {
+  pendingOpen = open;
+}
+
+/**
+ * Clear pending open action (called on Cancel).
+ */
+export function clearPendingOpenAction() {
+  pendingOpen = null;
 }
 
 /**
