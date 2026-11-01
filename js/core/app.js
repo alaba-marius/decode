@@ -15,7 +15,7 @@ import {
 } from './render.js';
 import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/story.js';
 import { settingsApp } from '../apps/settings.js';
-import { messagesApp, deliverMessage, startFlow } from '../apps/messages.js';
+import { messagesApp, deliverMessage, startFlow, updateMessagesBadge } from '../apps/messages.js';
 import {
   renderLockNotifications,
   wireLockNotifications
@@ -34,6 +34,11 @@ let foregroundApp = null; // id of the app currently open, or null on home/lock/
 
 // Notification tap target (set when a notification is tapped, cleared on unlock)
 let pendingOpen = null;
+
+// Delay before the first flow node ("Help me, please") starts after unlock.
+// The app itself opens sooner (1000 ms on a notification unlock); only the
+// first typing flow is delayed so the user lands on home first.
+const FLOW_START_DELAY_MS = 3000;
 
 /**
  * Initialize the phone simulator.
@@ -394,7 +399,14 @@ function wireHomeScreen() {
   // Delegated click for app icons/widgets
   home.addEventListener('click', (e) => {
     const el = e.target.closest('[data-app]');
-    if (el) openApp(el.dataset.app);
+    if (!el) return;
+    // Camera has no launcher: tapping its icon from the home screen shows the
+    // same "Camera is disabled" toast as the lock-screen camera shortcut.
+    if (getPhoneContext() === 'home' && el.dataset.app === 'camera') {
+      openCamera();
+      return;
+    }
+    openApp(el.dataset.app);
   });
 
   const hCleanup = onHorizontalSwipe(home, (dir) => {
@@ -591,8 +603,14 @@ export async function unlock() {
     // (threading shows typing indicator, delivers replies)
     if (!flowStarted && appName === 'messages') {
       flowStarted = true;
-      startFlow(threadId, 'start', 1000);
+      startFlow(threadId, 'start', FLOW_START_DELAY_MS);
     }
+
+    // Always start the Day-1 Unknown Number flow exactly once per page load,
+    // even when a different thread was tapped. startFlow's own once-per-node
+    // guard (startedNodes) prevents a duplicate start when the tapped thread
+    // IS unknown-number, so there are no duplicate replies.
+    startFlow('unknown-number', 'start', FLOW_START_DELAY_MS);
 
     return;
   }
@@ -600,7 +618,7 @@ export async function unlock() {
   // Start Day 1 flow once per page load
   if (!flowStarted) {
     flowStarted = true;
-    startFlow('unknown-number', 'start', 1000);
+    startFlow('unknown-number', 'start', FLOW_START_DELAY_MS);
   }
 }
 
@@ -782,10 +800,14 @@ async function populateHomeScreen() {
     dock.innerHTML = dockOrder.map(app => `
       <button class="app-ico" data-app="${app.id}">
         ${getIconHtml(app.id)}
+        ${app.id === 'messages' ? '<span class="badge" id="messages-badge" hidden>0</span>' : ''}
         <span class="ico-label">${app.label}</span>
       </button>
     `).join('');
   }
+
+  // Render the initial Messages dock badge (re-run safe if the dock is rebuilt).
+  updateMessagesBadge();
 
   // Spotlight
   const spot = $('spot');

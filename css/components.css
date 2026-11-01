@@ -140,6 +140,14 @@
   z-index: 2;
   animation: pop 0.35s;
 }
+.app-ico .badge {
+  /* Sit on the icon's top-right corner, overlapping it (iOS style).
+     .app-ico is position: relative with no overflow clipping, so the
+     badge can extend past the icon corner without being cut off. */
+  position: absolute;
+  top: -9px;
+  right: -8px;
+}
 
 /* Navigation Bar */
 .nav {
