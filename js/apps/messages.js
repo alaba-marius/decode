@@ -60,6 +60,19 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 // Play a sound only when Web Audio is available; never block the UI on it.
 function play(fn) { if (isAvailable()) fn(); }
 
+// Type text into the composer field at the reference speed (42 ms/char)
+// with the .typing state. Used for both the chosen chip text and the
+// follow-ups so they share exactly one code path. Resolves when typing ends.
+async function typeInto(fieldEl, text) {
+  if (!fieldEl) return;
+  fieldEl.textContent = '';
+  fieldEl.classList.add('typing');
+  for (const ch of text) {
+    fieldEl.textContent += ch;
+    await sleep(42);
+  }
+}
+
 // Delivery keys that must fire only once (deliverMessage { once }).
 const onceDelivered = new Set();
 
@@ -105,12 +118,50 @@ function renderChips(c, chipsEl, scrollEl, onPick) {
   });
 }
 
+// Choice block for flow nodes: rendered inside the chat scroll (after the last
+// bubble) as a green sent-style bubble with white pill buttons. Survives
+// re-renders while visible; removed while the thread is busy.
+// Shown only after all of the current node's replies have been delivered.
+function renderChoiceBlock(c, scrollEl, onPick) {
+  const existing = scrollEl.querySelector('.sms-choice');
+  if (existing) {
+    const row = existing.closest('.b-row');
+    if (row) row.remove();
+    else existing.remove();
+  }
+
+  if (c.busy) return;
+  const node = c.flow ? c.flow[c.node] : null;
+  const replies = node ? node.replies : [];
+  const opts = node ? node.options : null;
+  const ready = (c.flowRepliesDelivered || 0) >= replies.length;
+  if (!opts || !opts.length || !ready) return;
+
+  const rows = document.createElement('div');
+  rows.className = 'b-row me';
+  rows.innerHTML = `
+    <div class="b me sms tail sms-choice">
+      ${opts.map((opt, i) => `<button class="sms-choice-btn" data-o="${i}" type="button">${esc(opt.label)}</button>`).join('')}
+    </div>
+  `;
+  scrollEl.appendChild(rows);
+  scrollEl.scrollTop = scrollEl.scrollHeight;
+
+  rows.querySelectorAll('.sms-choice-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (c.busy) return;
+      const opt = opts[Number(btn.dataset.o)];
+      onPick?.(opt);
+    });
+  });
+}
+
 function renderThreadView(c) {
   const el = threadEl(c.id);
   if (!el) return;
   const scrollEl = el.querySelector('.scroll');
   renderBubbles(scrollEl, c);
-  renderChips(c, el.querySelector('[data-chips]'), scrollEl);
+  renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, el, scrollEl, null, o));
 }
 
 // Deliver the current flow node's replies, then show its chips. Typing
@@ -164,24 +215,14 @@ function renderThread(c, threadView, scrollEl) {
 async function chooseChip(c, threadView, scrollEl, chipsEl, opt) {
   if (c.busy) return;
   c.busy = true;
-  chipsEl.hidden = true;
-  chipsEl.innerHTML = '';
+  renderChoiceBlock(c, scrollEl, null); // remove the choice block immediately on pick
 
   const fieldEl = threadView.querySelector('.ftxt');
   const placeholder = fieldEl ? fieldEl.textContent : '';
 
   // Type the chosen text into the composer field at the reference speed
-  // (42 ms/char). While c.field is non-empty the field shows it with the
-  // .typing state (reference renderField), cleared after the 280 ms pre-send
-  // wait when the field returns to its placeholder.
-  if (fieldEl) {
-    fieldEl.textContent = '';
-    fieldEl.classList.add('typing');
-    for (const ch of opt.label) {
-      fieldEl.textContent += ch;
-      await sleep(42);
-    }
-  }
+  // (42 ms/char), wait 280 ms, then send it as a Me bubble (send sound).
+  await typeInto(fieldEl, opt.label);
   await sleep(280);
 
   c.messages.push({ from: 'Me', text: opt.label, t: new Date() });
@@ -192,6 +233,22 @@ async function chooseChip(c, threadView, scrollEl, chipsEl, opt) {
   renderThread(c, threadView, scrollEl);
   play(playSend); // Me bubble sent
 
+  // Each follow-up pauses its delayMs, then types and sends like the first,
+  // sharing the exact same typing code path. c.busy stays true so a second
+  // tap cannot restart the sequence while it is running.
+  for (const fu of (opt.followUps || [])) {
+    await sleep(fu.delayMs || 0);
+    await typeInto(fieldEl, fu.text);
+    await sleep(280);
+    c.messages.push({ from: 'Me', text: fu.text, t: new Date() });
+    if (fieldEl) {
+      fieldEl.textContent = placeholder;
+      fieldEl.classList.remove('typing');
+    }
+    renderThread(c, threadView, scrollEl);
+    play(playSend);
+  }
+
   // Reference gap before replies, then advance to the next node and let
   // runNodeReplies deliver its replies (typing if open, plain if closed).
   await sleep(3200);
@@ -199,7 +256,7 @@ async function chooseChip(c, threadView, scrollEl, chipsEl, opt) {
   c.flowRepliesDelivered = 0;
   runNodeReplies(c, threadView, scrollEl, () => {
     c.busy = false;
-    renderChips(c, chipsEl, scrollEl, (o) => chooseChip(c, threadView, scrollEl, chipsEl, o));
+    renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, null, o));
   });
 }
 
@@ -670,9 +727,7 @@ function wireThreadView(threadView, c) {
   // Choice chips (Unknown Number flow): render when a flow node is current and the
   // thread is not busy. A chip pick sends the chosen text as a Me bubble and
   // removes the chips. Typing, replies and sounds are added in Part C.
-  const chipsEl = threadView.querySelector('[data-chips]');
-
-  renderChips(c, chipsEl, scrollEl, (opt) => chooseChip(c, threadView, scrollEl, chipsEl, opt));
+  renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, null, o));
 
   // Keep the scroll bottom padding in sync with the composer height (reference
   // fitPad: padding-bottom = composer.offsetHeight + 14; 92px idle, grows
@@ -806,8 +861,7 @@ export function startFlow(threadId, nodeId, delayMs) {
     c.busy = true;
     runNodeReplies(c, el, scrollEl, () => {
       c.busy = false;
-      const chipsEl2 = el.querySelector('[data-chips]');
-      renderChips(c, chipsEl2, scrollEl, (o) => chooseChip(c, el, scrollEl, chipsEl2, o));
+      renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, el, scrollEl, null, o));
     });
   }, delayMs);
 }
