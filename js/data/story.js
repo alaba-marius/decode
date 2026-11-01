@@ -170,7 +170,6 @@ export const STORY = {
         messages: [
           { from: 'Unknown Number', text: 'Unlock it.', t: new Date(Date.now() - 172800000) },
           { from: 'Unknown Number', text: 'Faster.', t: new Date(Date.now() - 300000) },
-          { from: 'Unknown Number', text: 'She\'s murdered.', t: new Date(Date.now() - 210000) },
         ],
         unread: 0,
         node: 'start',
@@ -184,9 +183,14 @@ export const STORY = {
           start: {
             replies: ["Help me, please."],
             options: [
-              { label: "This isn't my phone", next: 'a2' },
-              { label: 'Hindi ako \'to.', next: 'a2' },
-              { label: 'This is not mine.', next: 'a2' },
+              {
+                label: "This isn't my phone",
+                next: 'a2',
+                followUps: [
+                  { text: 'Hindi ako \'to.', delayMs: 1500 },
+                  { text: 'This is not mine.', delayMs: 2000 },
+                ],
+              },
             ],
           },
           a2: {

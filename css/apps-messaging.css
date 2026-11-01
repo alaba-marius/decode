@@ -53,6 +53,31 @@
 .sms-chips .chip { border-color: var(--bubble-me); color: var(--bubble-me); }
 .composer .sms-chips small i { background: var(--bubble-me); }
 .composer .field .ftxt.typing { color: var(--label); }
+
+/* Unknown Number flow choice block — rendered inside the chat scroll as a
+   green sent-style bubble with white pill buttons (never in the composer).
+   The .b.me.sms padding makes the green show as a border around the pills. */
+.sms-choice {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.sms-choice-btn {
+  width: 100%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: #fff;
+  color: #000;
+  font-weight: 600;
+  font-size: 16px;
+  line-height: 1.35;
+  text-align: left;
+  border: none;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10);
+  animation: bubIn .35s cubic-bezier(.2,.9,.25,1) both;
+  cursor: pointer;
+}
+.sms-choice-btn:active { background: #f2f2f2; }
 .composer .plus { width: 34px; height: 34px; border-radius: 50%; background: var(--fill); color: var(--label2); font-size: 24px; line-height: 1; display: grid; place-items: center; }
 .composer .field { flex: 1; min-height: 36px; border: 1px solid var(--sep); border-radius: 18px; display: flex; align-items: center; justify-content: space-between; padding: 0 6px 0 14px; color: var(--label3); font-size: 16.5px; }
 .composer .field svg { width: 20px; height: 20px; color: var(--label3); }
