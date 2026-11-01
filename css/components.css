@@ -366,8 +366,6 @@
 
 /* Chip variants */
 .chip.chip-pl { border-color: #ff6b81; color: #e0284a; }
-.sms-chips .chip { border-color: #0a84ff; color: #0a84ff; }
-.sms-chips small i { background: #0a84ff; }
 
 /* Playlist bubble in chat */
 .tbub.pl { display: flex; flex-direction: column; padding: 0; overflow: hidden; width: 220px; text-align: left; background: #1c1c22 !important; color: #fff !important; border-radius: 18px; }

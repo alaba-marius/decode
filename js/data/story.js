@@ -38,7 +38,7 @@ export const STORY = {
       {
         id: 'unknown-number',
         app: 'messages',
-        title: 'Unknown Number',
+        title: '+63 817 847 1977',
         body: 'Faster.',
         ago: '5 min ago',
         open: ['messages', 'unknown-number'],
@@ -161,15 +161,15 @@ export const STORY = {
     },
     // Ref-compatible SMS conversations (nested messages + flow model)
     sms: [
-      // Unknown Number — SMS, interactive flow (owner's Day 1 story)
+      // +63 817 847 1977 — SMS, interactive flow (owner's Day 1 story)
       {
         id: 'unknown-number',
-        with: 'Unknown Number',
+        with: '+63 817 847 1977',
         sms: true,
-        hint: { text: '0525', afterFails: 1 },
+        hint: { text: '0525', afterFails: 1, delayMs: 2000 },
         messages: [
-          { from: 'Unknown Number', text: 'Unlock it.', t: new Date(Date.now() - 172800000) },
-          { from: 'Unknown Number', text: 'Faster.', t: new Date(Date.now() - 300000) },
+          { from: '+63 817 847 1977', text: 'Unlock it.', t: new Date(Date.now() - 172800000) },
+          { from: '+63 817 847 1977', text: 'Faster.', t: new Date(Date.now() - 300000) },
         ],
         unread: 0,
         node: 'start',
@@ -196,7 +196,11 @@ export const STORY = {
           a2: {
             replies: ["She's murdered.", "Ikaw lang makakatulong sa'kin.", "And you know why."],
             options: [
-              { label: 'Prank ba \'to?', next: 'a3' },
+              {
+                label: "Who's this?",
+                next: 'a3',
+                followUps: [{ text: "Prank ba 'to?", delayMs: 600 }],
+              },
             ],
           },
           a3: {

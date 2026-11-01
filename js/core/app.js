@@ -361,10 +361,15 @@ async function submitPasscode() {
 
   // Incorrect code – increment fails, shake dots and reset after brief delay
   passcodeFails++;
-  // Deliver hint message after N wrong attempts (data-driven from story.js)
+  // Deliver hint message after N wrong attempts (data-driven from story.js).
+  // The delay is data-driven (hint.delayMs, default 0); the shake/dot-reset
+  // animations are not delayed.
   const hintThread = STORY.apps.sms.find(t => t.id === 'unknown-number');
   if (hintThread && hintThread.hint && passcodeFails === hintThread.hint.afterFails) {
-    deliverMessage('unknown-number', hintThread.hint.text, { once: 'passcode-hint' });
+    const delayMs = hintThread.hint.delayMs || 0;
+    setTimeout(() => {
+      deliverMessage('unknown-number', hintThread.hint.text, { once: 'passcode-hint' });
+    }, delayMs);
   }
   const dots = $('dots');
   if (dots) {

@@ -90,33 +90,6 @@ function renderBubbles(scrollEl, c) {
   scrollEl.scrollTop = scrollEl.scrollHeight;
 }
 
-// Chips render only for the current flow node once its replies are all
-// delivered and the thread is not busy.
-function renderChips(c, chipsEl, scrollEl, onPick) {
-  if (!chipsEl) return;
-  const node = c.node && c.flow ? c.flow[c.node] : null;
-  const replies = node ? node.replies : [];
-  const ready = (c.flowRepliesDelivered || 0) >= replies.length;
-  const opts = node ? node.options : null;
-  if (!opts || !opts.length || c.busy || !ready) {
-    chipsEl.hidden = true;
-    chipsEl.innerHTML = '';
-    return;
-  }
-  chipsEl.hidden = false;
-  opts.forEach((opt, i) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'chip';
-    btn.dataset.o = String(i);
-    btn.textContent = opt.label;
-    btn.addEventListener('click', () => onPick?.(opt));
-    chipsEl.appendChild(btn);
-  });
-  requestAnimationFrame(() => {
-    if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight;
-  });
-}
 
 // Choice block for flow nodes: rendered inside the chat scroll (after the last
 // bubble) as a green sent-style bubble with white pill buttons. Survives
@@ -161,10 +134,10 @@ function renderThreadView(c) {
   if (!el) return;
   const scrollEl = el.querySelector('.scroll');
   renderBubbles(scrollEl, c);
-  renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, el, scrollEl, null, o));
+  renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, el, scrollEl, o));
 }
 
-// Deliver the current flow node's replies, then show its chips. Typing
+// Deliver the current flow node's replies, then show its choice block. Typing
 // indicator plus reference delays when the thread view is open; a plain
 // append with no delays (message lands at delayMs, unread raised) when
 // the thread is closed.
@@ -184,7 +157,14 @@ function runNodeReplies(c, threadEl, scrollEl, onDone) {
     hideTyping(threadEl);
     c.messages.push({ from: c.with, text: reply, t: new Date() });
     renderBubbles(scrollEl, c);
-    play(playDing); // reply bubble added — smsDeliver sounds ding() (1320+1760 Hz), not the 1100 Hz receive tone (that is tkDeliver/Toki)
+    // Skip the ding for the last reply of a node that has options: the green
+    // choice block appears right after it, so no sound should play at that
+    // moment. playDing still plays for every other incoming reply.
+    const lastReplyHasChoiceBlock =
+      idx === replies.length - 1 && node.options && node.options.length > 0;
+    if (!lastReplyHasChoiceBlock) {
+      play(playDing); // reply bubble added — smsDeliver sounds ding() (1320+1760 Hz), not the 1100 Hz receive tone (that is tkDeliver/Toki)
+    }
     runNodeReplies(c, threadEl, scrollEl, onDone);
   });
 }
@@ -209,10 +189,9 @@ function renderThread(c, threadView, scrollEl) {
  * @param {Object} c - Conversation object
  * @param {HTMLElement} threadView - The thread view element
  * @param {HTMLElement} scrollEl - The thread's scroll container
- * @param {HTMLElement} chipsEl - The chips container
  * @param {Object} opt - The chosen flow option
  */
-async function chooseChip(c, threadView, scrollEl, chipsEl, opt) {
+async function chooseChip(c, threadView, scrollEl, opt) {
   if (c.busy) return;
   c.busy = true;
   renderChoiceBlock(c, scrollEl, null); // remove the choice block immediately on pick
@@ -256,7 +235,7 @@ async function chooseChip(c, threadView, scrollEl, chipsEl, opt) {
   c.flowRepliesDelivered = 0;
   runNodeReplies(c, threadView, scrollEl, () => {
     c.busy = false;
-    renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, null, o));
+    renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, o));
   });
 }
 
@@ -458,7 +437,7 @@ function showTyping(threadEl) {
   if (!scroll) return;
   const typing = document.createElement('div');
   typing.className = 'typing';
-  typing.innerHTML = '<i></i><i></i><i></i>';
+  typing.innerHTML = '<div class="typing-bubble"><i></i><i></i><i></i></div>';
   scroll.appendChild(typing);
   scroll.scrollTop = scroll.scrollHeight;
 }
@@ -652,7 +631,6 @@ function threadViewHTML(c) {
       </header>
       <div class="scroll" style="flex:1;overflow-y:auto;">${bubblesHTML(c)}</div>
       <div class="composer">
-        <div class="sms-chips" data-chips hidden></div>
         <div class="cbar">
           <span class="plus">+</span>
           <div class="field" data-field>
@@ -724,14 +702,14 @@ function wireThreadView(threadView, c) {
     scrollEl.scrollTop = scrollEl.scrollHeight;
   }
 
-  // Choice chips (Unknown Number flow): render when a flow node is current and the
-  // thread is not busy. A chip pick sends the chosen text as a Me bubble and
-  // removes the chips. Typing, replies and sounds are added in Part C.
-  renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, null, o));
+  // +63 817 847 1977 flow choice block: render when a flow node is current and the
+  // thread is not busy. A pick sends the chosen text as a Me bubble and removes
+  // the choice block. Typing, replies and sounds are added in Part C.
+  renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, o));
 
   // Keep the scroll bottom padding in sync with the composer height (reference
   // fitPad: padding-bottom = composer.offsetHeight + 14; 92px idle, grows
-  // while typing or when chips show), re-checked on composer resize.
+  // while typing), re-checked on composer resize.
   const composer = threadView.querySelector('.composer');
   const fitPad = () => {
     if (composer) scrollEl.style.paddingBottom = `${Math.round(composer.offsetHeight) + 14}px`;
@@ -861,7 +839,7 @@ export function startFlow(threadId, nodeId, delayMs) {
     c.busy = true;
     runNodeReplies(c, el, scrollEl, () => {
       c.busy = false;
-      renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, el, scrollEl, null, o));
+      renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, el, scrollEl, o));
     });
   }, delayMs);
 }
