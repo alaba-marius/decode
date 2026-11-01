@@ -16,6 +16,7 @@ import {
 import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/story.js';
 import { settingsApp } from '../apps/settings.js';
 import { messagesApp, deliverMessage, startFlow, updateMessagesBadge } from '../apps/messages.js';
+import { clockApp } from '../apps/clock.js';
 import {
   renderLockNotifications,
   wireLockNotifications
@@ -812,7 +813,7 @@ async function populateHomeScreen() {
   // Spotlight
   const spot = $('spot');
   if (spot) {
-    spot.textContent = 'Search';
+    spot.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>Search`;
   }
 }
 
@@ -838,7 +839,7 @@ function openTarget(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (getPhoneContext() !== 'home') return;
-  const launchers = { settings: settingsApp, messages: messagesApp };
+  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp };
   const launcher = launchers[appName];
   if (!launcher) return;
   setForegroundApp(appName);
