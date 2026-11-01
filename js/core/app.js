@@ -606,6 +606,12 @@ export async function unlock() {
       startFlow(threadId, 'start', FLOW_START_DELAY_MS);
     }
 
+    // Always start the Day-1 Unknown Number flow exactly once per page load,
+    // even when a different thread was tapped. startFlow's own once-per-node
+    // guard (startedNodes) prevents a duplicate start when the tapped thread
+    // IS unknown-number, so there are no duplicate replies.
+    startFlow('unknown-number', 'start', FLOW_START_DELAY_MS);
+
     return;
   }
 
