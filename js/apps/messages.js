@@ -4,7 +4,7 @@
 import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext, getPhoneContext, showBanner } from '../core/render.js';
 import { renderLockNotifications, setConversationDynamic } from '../core/lock-notifications.js';
 import { STORY } from '../data/story.js';
-import { playClick, playSend, playDing, isAvailable } from '../core/audio.js';
+import { playClick, playSend, playRecv, playNotif, isAvailable } from '../core/audio.js';
 
 // Get SMS conversations from STORY.apps.sms
 const SMS_CONVERSATIONS = STORY.apps?.sms || [];
@@ -156,14 +156,16 @@ function runNodeReplies(c, threadEl, scrollEl, onDone) {
   sleep(900 + Math.min(3500, reply.length * 60)).then(() => {
     hideTyping(threadEl);
     c.messages.push({ from: c.with, text: reply, t: new Date() });
+    syncListRow(c);
+    setConversationDynamic(c.id);
     renderBubbles(scrollEl, c);
-    // Skip the ding for the last reply of a node that has options: the green
+    // Skip the sound for the last reply of a node that has options: the green
     // choice block appears right after it, so no sound should play at that
-    // moment. playDing still plays for every other incoming reply.
+    // moment. playRecv still plays for every other incoming reply.
     const lastReplyHasChoiceBlock =
       idx === replies.length - 1 && node.options && node.options.length > 0;
     if (!lastReplyHasChoiceBlock) {
-      play(playDing); // reply bubble added — smsDeliver sounds ding() (1320+1760 Hz), not the 1100 Hz receive tone (that is tkDeliver/Toki)
+      play(playRecv); // incoming reply bubble — recv (edited).mp3
     }
     runNodeReplies(c, threadEl, scrollEl, onDone);
   });
@@ -205,12 +207,14 @@ async function chooseChip(c, threadView, scrollEl, opt) {
   await sleep(280);
 
   c.messages.push({ from: 'Me', text: opt.label, t: new Date() });
+  syncListRow(c);
+  setConversationDynamic(c.id);
   if (fieldEl) {
     fieldEl.textContent = placeholder;
     fieldEl.classList.remove('typing');
   }
   renderThread(c, threadView, scrollEl);
-  play(playSend); // Me bubble sent
+  play(playSend); // Me bubble sent — sent.mp3
 
   // Each follow-up pauses its delayMs, then types and sends like the first,
   // sharing the exact same typing code path. c.busy stays true so a second
@@ -220,12 +224,14 @@ async function chooseChip(c, threadView, scrollEl, opt) {
     await typeInto(fieldEl, fu.text);
     await sleep(280);
     c.messages.push({ from: 'Me', text: fu.text, t: new Date() });
+    syncListRow(c);
+    setConversationDynamic(c.id);
     if (fieldEl) {
       fieldEl.textContent = placeholder;
       fieldEl.classList.remove('typing');
     }
     renderThread(c, threadView, scrollEl);
-    play(playSend);
+    play(playSend); // Me bubble sent — sent.mp3
   }
 
   // Reference gap before replies, then advance to the next node and let
@@ -494,6 +500,45 @@ function rowHTML(c, i) {
 }
 
 /**
+ * Update an existing conversation list row in place (preview text, time label,
+ * unread dot) and re-sort rows by latest message timestamp, newest first. Called
+ * after every message push so the list reflects the latest message without
+ * re-rendering the whole list, which would destroy an open thread view. Does
+ * nothing and never throws if the list view or row is absent.
+ * @param {Object} c - Conversation object
+ */
+function syncListRow(c) {
+  const apps = $('apps');
+  if (!apps) return;
+  const listView = apps.querySelector('[data-view="messages-list"]');
+  if (!listView) return;
+  const row = listView.querySelector('[data-conv="' + c.id + '"]');
+  if (!row) return;
+
+  const last = c.messages[c.messages.length - 1];
+  const sub = row.querySelector('.row-sub');
+  const time = row.querySelector('.row-time');
+  const unread = row.querySelector('.unread');
+  if (sub) sub.textContent = getLastMessage(c.messages);
+  if (time) time.textContent = formatTime(last ? last.t : new Date());
+  if (unread) unread.className = 'unread ' + (c.unread ? '' : 'off');
+
+  // Re-sort rows in place by latest message timestamp, newest first, by moving
+  // the existing row nodes (no outerHTML replacement, so click handlers survive).
+  const list = listView.querySelector('.list');
+  if (!list) return;
+  const rows = Array.from(list.querySelectorAll('[data-conv]'));
+  rows.sort((a, b) => {
+    const ca = SMS_CONVERSATIONS.find(x => x.id === a.getAttribute('data-conv'));
+    const cb = SMS_CONVERSATIONS.find(x => x.id === b.getAttribute('data-conv'));
+    const aLast = ca?.messages[ca.messages.length - 1]?.t || 0;
+    const bLast = cb?.messages[cb.messages.length - 1]?.t || 0;
+    return bLast - aLast;
+  });
+  rows.forEach(r => list.appendChild(r));
+}
+
+/**
  * Render the conversation list view.
  * @param {string} openWith - Optional conversation ID to deep-link directly to thread
  */
@@ -702,7 +747,7 @@ function wireThreadView(threadView, c) {
     scrollEl.scrollTop = scrollEl.scrollHeight;
   }
 
-  // +63 817 847 1977 flow choice block: render when a flow node is current and the
+  // +63 999 999 9999 flow choice block: render when a flow node is current and the
   // thread is not busy. A pick sends the chosen text as a Me bubble and removes
   // the choice block. Typing, replies and sounds are added in Part C.
   renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, o));
@@ -775,7 +820,7 @@ export function deliverMessage(threadId, message, opts = {}) {
   const threadWasOpen = !!threadEl(threadId);
 
   if (!threadWasOpen) {
-    play(playDing); // notification: lands while thread closed
+    play(playNotif); // notification: lands while thread closed — notif.mp3
   }
 
   // Mark conversation as dynamic so its lock notification uses latest message data.
@@ -788,12 +833,11 @@ export function deliverMessage(threadId, message, opts = {}) {
 
   renderThreadView(c);
 
-  // Re-render the list view if currently visible so ordering stays synced
-  // with the notifications stack (newest conversation first).
-  const apps = $('apps');
-  if (apps && apps.querySelector('[data-view="messages-list"]')) {
-    renderListView();
-  }
+  // Refresh the list row in place (preview, time, unread dot, ordering) so the
+  // list reflects the latest message without re-rendering the whole list, which
+  // would destroy an open thread view. syncListRow no-ops if the list/row is
+  // absent, so it is safe whether or not the list view is currently visible.
+  syncListRow(c);
 }
 
 /**
@@ -825,6 +869,7 @@ export function startFlow(threadId, nodeId, delayMs) {
         c.unread = (c.unread || 0) + 1;
       });
       c.flowRepliesDelivered = replies.length; // mark delivered so chips show on open
+      syncListRow(c);
 
       // Mark conversation as dynamic and refresh lock notifications so the
       // preview, timestamp, and ordering reflect the new replies.
@@ -833,7 +878,7 @@ export function startFlow(threadId, nodeId, delayMs) {
         renderLockNotifications();
       }
 
-      play(playDing); // notification: messages land while thread closed
+      play(playNotif); // notification: messages land while thread closed — notif.mp3
       return;
     }
     c.busy = true;

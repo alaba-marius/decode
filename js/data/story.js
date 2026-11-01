@@ -38,7 +38,7 @@ export const STORY = {
       {
         id: 'unknown-number',
         app: 'messages',
-        title: '+63 817 847 1977',
+        title: '+63 999 999 9999',
         body: 'Faster.',
         ago: '5 min ago',
         open: ['messages', 'unknown-number'],
@@ -161,15 +161,15 @@ export const STORY = {
     },
     // Ref-compatible SMS conversations (nested messages + flow model)
     sms: [
-      // +63 817 847 1977 — SMS, interactive flow (owner's Day 1 story)
+      // +63 999 999 9999 — SMS, interactive flow (owner's Day 1 story)
       {
         id: 'unknown-number',
-        with: '+63 817 847 1977',
+        with: '+63 999 999 9999',
         sms: true,
         hint: { text: '0525', afterFails: 1, delayMs: 2000 },
         messages: [
-          { from: '+63 817 847 1977', text: 'Unlock it.', t: new Date(Date.now() - 172800000) },
-          { from: '+63 817 847 1977', text: 'Faster.', t: new Date(Date.now() - 300000) },
+          { from: '+63 999 999 9999', text: 'Unlock it.', t: new Date(Date.now() - 172800000) },
+          { from: '+63 999 999 9999', text: 'Faster.', t: new Date(Date.now() - 300000) },
         ],
         unread: 0,
         node: 'start',
