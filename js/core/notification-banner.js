@@ -10,7 +10,16 @@ const banner = $('banner');
 const DURATION_MS = 4000;
 const HIDE_TRANSITION_MS = 500;
 
+// Drag-dismiss thresholds (real iPhone behavior).
+const DISMISS_DY = -30;      // slide up past 30 px to dismiss
+const FLICK_DT = 250;        // fast-flick window (ms)
+const FLICK_DY = -20;        // fast-flick upward distance (px)
+const DOWN_RESISTANCE = 0.35; // downward drag resistance factor
+
+// Auto-dismiss timer state.
 let hideTimer = 0;
+let timerStart = 0;
+let timerRemaining = 0;
 
 // Source-app registry: app id -> { id, name, icon, open(arg) }
 // Messages registers itself; future apps (Instagram, Konek) add one entry each.
@@ -53,23 +62,58 @@ function clearHideTimer() {
     clearTimeout(hideTimer);
     hideTimer = 0;
   }
+  if (timerStart) {
+    timerRemaining = Math.max(0, DURATION_MS - (Date.now() - timerStart));
+    timerStart = 0;
+  }
+}
+
+function startHideTimer(ms) {
+  clearHideTimer();
+  timerStart = Date.now();
+  timerRemaining = 0;
+  hideTimer = setTimeout(() => {
+    hideTimer = 0;
+    timerStart = 0;
+    timerRemaining = 0;
+    hideNotificationBanner();
+  }, ms);
 }
 
 function isBannerContext(ctx) {
   return ctx === 'home' || ctx === 'app' || ctx === 'pass';
 }
 
+// Drag state
+let drag = {
+  active: false,
+  pointerId: null,
+  startY: 0,
+  startTime: 0,
+  startBannerY: 0,
+  moved: false,
+};
+let dragBannerY = 42; // current translateY (px); rest = 42 (the .on state)
+let suppressTap = false;
+
+function endDrag() {
+  if (!drag.active) return;
+  drag.active = false;
+  if (banner && typeof banner.releasePointerCapture === 'function' && drag.pointerId != null) {
+    try { banner.releasePointerCapture(drag.pointerId); } catch (_) {}
+  }
+  removeClass(banner, 'drag');
+  banner.style.transform = '';
+  drag.pointerId = null;
+  // Consume any click still firing from this pointer so a drag never opens the
+  // app, and a banner swapped in mid-drag isn't accidentally opened.
+  suppressTap = true;
+  setTimeout(() => { suppressTap = false; }, 300);
+}
+
 /**
  * Show a notification banner for a source app.
  * @param {Object} notif - { app, id, title, body, avatar, avatarIcon, open, time }
- *   app:      source app id (e.g. 'messages')
- *   id:       notification id, used to clear the matching lock card on tap
- *   title:    contact name (title row)
- *   body:     latest message preview (one/two lines, ellipsis via CSS)
- *   avatar:   contact profile picture URL (optional)
- *   avatarIcon: true to use the generic person icon (optional)
- *   open:     argument passed to the registered app's open() on tap (optional)
- *   time:     message timestamp for the relative "now" label (optional)
  * Shows only when the phone context is 'home'/'app'/'pass' and the foreground
  * app is not the source app. Never on 'lock' or 'hello'. Returns true if shown.
  */
@@ -77,7 +121,10 @@ export function showNotificationBanner(notif) {
   if (!banner || !notif) return false;
   const ctx = getPhoneContext();
   if (!isBannerContext(ctx)) return false;
-  if (getForegroundApp() === notif.app) return false; // inside the source app
+  if (getForegroundApp() === notif.app) return false;
+
+  // End any in-progress drag so a new banner replaces it cleanly.
+  endDrag();
 
   const entry = resolveApp(notif.app);
   clearHideTimer();
@@ -106,11 +153,13 @@ export function showNotificationBanner(notif) {
   // off-state, then animate in on the next frame so the transition plays.
   banner.hidden = false;
   removeClass(banner, 'on');
+  banner.style.transform = ''; // clear any stale inline drag transform
+  dragBannerY = 42; // resting translateY of the .on state
   void banner.offsetHeight; // reflow to capture the off-state
   addClass(banner, 'on');
 
   banner.onclick = () => onBannerTap(notif);
-  hideTimer = setTimeout(() => hideNotificationBanner(), DURATION_MS);
+  startHideTimer(DURATION_MS);
   return true;
 }
 
@@ -118,8 +167,10 @@ export function showNotificationBanner(notif) {
 export function hideNotificationBanner() {
   clearHideTimer();
   if (!banner) return;
+  endDrag();
   removeClass(banner, 'on');
   banner.onclick = null;
+  banner.style.transform = '';
   // Let the slide-up transition finish before removing from layout.
   hideTimer = setTimeout(() => {
     banner.hidden = true;
@@ -128,6 +179,7 @@ export function hideNotificationBanner() {
 }
 
 function onBannerTap(notif) {
+  if (suppressTap) { suppressTap = false; return; }
   clearHideTimer();
   const ctx = getPhoneContext();
   const entry = resolveApp(notif.app);
@@ -146,6 +198,94 @@ function onBannerTap(notif) {
   }
   // No launcher registered for this source app: tap simply dismisses.
 }
+
+// ---------- pointer drag (swipe to dismiss) ----------
+
+function onBannerPointerDown(e) {
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if (!banner) return;
+  clearHideTimer(); // pause the auto-dismiss timer while pressed
+  drag.active = true;
+  drag.moved = false;
+  drag.pointerId = e.pointerId;
+  drag.startY = e.clientY;
+  drag.startTime = Date.now();
+  drag.startBannerY = dragBannerY;
+  if (typeof banner.setPointerCapture === 'function') {
+    try { banner.setPointerCapture(e.pointerId); } catch (_) {}
+  }
+  addClass(banner, 'drag');
+}
+
+function onBannerPointerMove(e) {
+  if (!drag.active) return;
+  e.preventDefault(); // follow the finger, do not scroll the page
+  const dy = e.clientY - drag.startY;
+  if (Math.abs(dy) > 8) drag.moved = true;
+  let newY = drag.startBannerY + dy;
+  if (dy > 0) newY = drag.startBannerY + dy * DOWN_RESISTANCE; // resistance pulling down
+  dragBannerY = newY;
+  banner.style.transform = `translateY(${newY}px)`;
+}
+
+function onBannerPointerUp(e) {
+  if (!drag.active) return;
+  drag.active = false;
+  if (banner && typeof banner.releasePointerCapture === 'function' && drag.pointerId != null) {
+    try { banner.releasePointerCapture(drag.pointerId); } catch (_) {}
+  }
+  removeClass(banner, 'drag');
+  const dy = e.clientY - drag.startY;
+  const dt = Date.now() - drag.startTime;
+  const dismissed = drag.moved && (dy < DISMISS_DY || (dt < FLICK_DT && dy < FLICK_DY));
+  drag.pointerId = null;
+
+  if (drag.moved) {
+    suppressTap = true;
+    setTimeout(() => { suppressTap = false; }, 300);
+  }
+
+  if (dismissed) {
+    // Slide up out of view and hide — same end state as auto-dismiss.
+    banner.style.transform = 'translateY(-140%)';
+    removeClass(banner, 'on');
+    banner.onclick = null;
+    clearHideTimer();
+    hideTimer = setTimeout(() => {
+      banner.hidden = true;
+      banner.style.transform = '';
+      hideTimer = 0;
+    }, HIDE_TRANSITION_MS);
+    return;
+  }
+
+  // Spring back to the resting position and resume the auto-dismiss timer.
+  banner.style.transform = '';
+  dragBannerY = 42;
+  startHideTimer(timerRemaining || DURATION_MS);
+}
+
+function onBannerPointerCancel() {
+  if (!drag.active) return;
+  drag.active = false;
+  removeClass(banner, 'drag');
+  banner.style.transform = '';
+  dragBannerY = 42;
+  drag.pointerId = null;
+  startHideTimer(timerRemaining || DURATION_MS);
+}
+
+let dragWired = false;
+function wireBannerDrag() {
+  if (dragWired || !banner) return;
+  dragWired = true;
+  banner.addEventListener('pointerdown', onBannerPointerDown, { passive: false });
+  banner.addEventListener('pointermove', onBannerPointerMove, { passive: false });
+  banner.addEventListener('pointerup', onBannerPointerUp);
+  banner.addEventListener('pointercancel', onBannerPointerCancel);
+  banner.addEventListener('pointerleave', onBannerPointerCancel);
+}
+wireBannerDrag();
 
 // Testing hook next to the existing __kn exports.
 if (typeof window !== 'undefined') {

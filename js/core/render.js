@@ -283,12 +283,27 @@ export function hideBanner() {
  * @param {number} [duration=2500] - Auto-hide delay in ms.
  * @returns {boolean}
  */
+let toastTimer = 0;
+
 export function showToast(msg, duration = 2500) {
   const toast = $('toast');
   if (!toast) return false;
+  clearTimeout(toastTimer);
   toast.textContent = msg;
   addClass(toast, 'on');
-  setTimeout(() => removeClass(toast, 'on'), duration);
+  toastTimer = setTimeout(() => {
+    removeClass(toast, 'on');
+    toastTimer = 0;
+  }, duration);
+  return true;
+}
+
+export function setMessagesBadge(count) {
+  const badge = $('messages-badge');
+  if (!badge) return false;
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.hidden = n <= 0;
   return true;
 }
 

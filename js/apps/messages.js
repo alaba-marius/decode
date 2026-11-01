@@ -1,15 +1,24 @@
 // js/apps/messages.js
 // Messages app — conversation list and thread view (Step 4a: list view + launcher)
 
-import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext, getPhoneContext, showBanner } from '../core/render.js';
+import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext, getPhoneContext, showBanner, setMessagesBadge } from '../core/render.js';
 import { renderLockNotifications, setConversationDynamic, buildAppIcon, clearLockNotification } from '../core/lock-notifications.js';
 import { STORY } from '../data/story.js';
-import { openApp } from '../core/app.js';
+import { openApp, getForegroundApp } from '../core/app.js';
 import { registerNotificationApp, showNotificationBanner } from '../core/notification-banner.js';
 import { playClick, playSend, playRecv, playNotif, isAvailable } from '../core/audio.js';
 
 // Get SMS conversations from STORY.apps.sms
 const SMS_CONVERSATIONS = STORY.apps?.sms || [];
+
+// Total unread across all conversations. Exported so app.js can render the
+// initial dock badge (and re-render after the dock is rebuilt) without
+// messages.js needing to import app.js (the two modules already import each
+// other for openApp; this keeps the badge updater on the render.js side).
+export function updateMessagesBadge() {
+  const total = SMS_CONVERSATIONS.reduce((sum, c) => sum + (c.unread || 0), 0);
+  setMessagesBadge(total);
+}
 
 // Register Messages as a notification source app so banner taps open the
 // Messages thread, clear the matching lock card, and mark the thread read.
@@ -21,6 +30,7 @@ registerNotificationApp({
     clearLockNotification(threadId);
     const c = SMS_CONVERSATIONS.find(t => t.id === threadId);
     if (c) c.unread = 0;
+    updateMessagesBadge();
     openApp('messages', threadId);
   },
 });
@@ -77,13 +87,14 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 function play(fn) { if (isAvailable()) fn(); }
 
 // Type text into the composer field at the reference speed (42 ms/char)
-// with the .typing state. Used for both the chosen chip text and the
-// follow-ups so they share exactly one code path. Resolves when typing ends.
-async function typeInto(fieldEl, text) {
+// with the .typing state. `shouldStop` is checked before each character so
+// a paused turn can abort mid-word. Resolves when typing ends or is aborted.
+async function typeInto(fieldEl, text, shouldStop) {
   if (!fieldEl) return;
   fieldEl.textContent = '';
   fieldEl.classList.add('typing');
   for (const ch of text) {
+    if (shouldStop && shouldStop()) return;
     fieldEl.textContent += ch;
     await sleep(42);
   }
@@ -101,17 +112,50 @@ function threadEl(id) {
   return document.querySelector(`#apps .view.thread[data-conv="${id}"]`);
 }
 
+/**
+ * True only when the thread view for conversation c exists in the DOM, is
+ * attached, and is currently shown (Messages is the foreground app and the
+ * thread is the top view). Re-resolved live every call — element references
+ * are never cached across sequences.
+ * @param {Object} c - Conversation object
+ * @returns {boolean}
+ */
+function isThreadActive(c) {
+  const el = threadEl(c.id);
+  if (!el || !el.isConnected) return false;
+  if (getForegroundApp() !== 'messages') return false;
+  if (viewStack.length === 0 || viewStack[viewStack.length - 1] !== el) return false;
+  return true;
+}
+
+/**
+ * Resolve the live thread DOM for conversation c, only when the thread is
+ * the active foreground view. Returns null when the thread is not shown, so
+ * async chains never draw into detached elements.
+ * @param {Object} c - Conversation object
+ * @returns {{el: HTMLElement, scrollEl: HTMLElement, fieldEl: HTMLElement}|null}
+ */
+function liveThread(c) {
+  if (!isThreadActive(c)) return null;
+  const el = threadEl(c.id);
+  if (!el) return null;
+  const scrollEl = el.querySelector('.scroll');
+  const fieldEl = scrollEl ? el.querySelector('.ftxt') : null;
+  return { el, scrollEl, fieldEl };
+}
+
 function renderBubbles(scrollEl, c) {
   scrollEl.innerHTML = bubblesHTML(c);
   scrollEl.scrollTop = scrollEl.scrollHeight;
 }
-
-
 // Choice block for flow nodes: rendered inside the chat scroll (after the last
 // bubble) as a green sent-style bubble with white pill buttons. Survives
 // re-renders while visible; removed while the thread is busy.
 // Shown only after all of the current node's replies have been delivered.
-function renderChoiceBlock(c, scrollEl, onPick) {
+function renderChoiceBlock(c, onPick) {
+  const { scrollEl } = liveThread(c) || {};
+  if (!scrollEl) return;
+
   const existing = scrollEl.querySelector('.sms-choice');
   if (existing) {
     const row = existing.closest('.b-row');
@@ -119,7 +163,8 @@ function renderChoiceBlock(c, scrollEl, onPick) {
     else existing.remove();
   }
 
-  if (c.busy) return;
+  if (c.busy) return; // Don't touch the choice block while a turn or replies are busy
+
   const node = c.flow ? c.flow[c.node] : null;
   const replies = node ? node.replies : [];
   const opts = node ? node.options : null;
@@ -145,19 +190,19 @@ function renderChoiceBlock(c, scrollEl, onPick) {
   });
 }
 
-function renderThreadView(c) {
-  const el = threadEl(c.id);
-  if (!el) return;
-  const scrollEl = el.querySelector('.scroll');
-  renderBubbles(scrollEl, c);
-  renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, el, scrollEl, o));
-}
 
-// Deliver the current flow node's replies, then show its choice block. Typing
-// indicator plus reference delays when the thread view is open; a plain
-// append with no delays (message lands at delayMs, unread raised) when
-// the thread is closed.
-function runNodeReplies(c, threadEl, scrollEl, onDone) {
+// Deliver the current flow node's replies, then show its choice block. Each
+// reply waits its own timer (900 + min(3500, len * 60) ms) and is evaluated
+// by isThreadActive(c) at the delivery moment:
+//   - Thread active: typing bubble while waiting, then push + syncThreadView +
+//     playRecv (no sound for last reply of a node with options).
+//   - Thread not active: messageLandedWhileClosed (unread, badge, notif.mp3,
+//     banner), no typing bubble.
+// Each reply is evaluated independently, so a user returning mid-way gets the
+// open-thread path for remaining replies while earlier ones used the closed
+// path. c.busy stays true from the user's choice pick until the last reply of
+// the node is delivered.
+async function runNodeReplies(c, onDone) {
   const node = c.flow[c.node];
   const replies = node ? node.replies : [];
   const idx = c.flowRepliesDelivered || 0;
@@ -168,13 +213,25 @@ function runNodeReplies(c, threadEl, scrollEl, onDone) {
   }
   c.flowRepliesDelivered = idx + 1;
   const reply = replies[idx];
-  showTyping(threadEl);
-  sleep(900 + Math.min(3500, reply.length * 60)).then(() => {
-    hideTyping(threadEl);
+  const delayMs = 900 + Math.min(3500, reply.length * 60);
+
+  // Show typing for the whole wait, whether or not the thread is active. A
+  // user who returns mid-wait must see the indicator immediately (syncThreadView
+  // shows it whenever the thread is live and c.replyWaiting is true).
+  c.replyWaiting = true;
+  syncThreadView(c);
+
+  await sleep(delayMs);
+
+  // Re-evaluate at delivery moment: the thread may have opened or closed
+  // during the wait. Each reply is decided independently.
+  if (isThreadActive(c)) {
+    // Open-thread path — exactly as today.
+    c.replyWaiting = false;
     c.messages.push({ from: c.with, text: reply, t: new Date() });
     syncListRow(c);
     setConversationDynamic(c.id);
-    renderBubbles(scrollEl, c);
+    syncThreadView(c);
     // Skip the sound for the last reply of a node that has options: the green
     // choice block appears right after it, so no sound should play at that
     // moment. playRecv still plays for every other incoming reply.
@@ -183,83 +240,241 @@ function runNodeReplies(c, threadEl, scrollEl, onDone) {
     if (!lastReplyHasChoiceBlock) {
       play(playRecv); // incoming reply bubble — recv (edited).mp3
     }
-    runNodeReplies(c, threadEl, scrollEl, onDone);
-  });
+  } else {
+    // Closed-thread path: record the message so it appears in the thread when
+    // the user returns, plus notification sound and banner. Shared with
+    // deliverMessage. The chain continues in the background — remaining replies
+    // are delivered at their own delivery moment, each decided independently.
+    c.messages.push({ from: c.with, text: reply, t: new Date() });
+    c.replyWaiting = false; // no stale indicator after a closed-thread reply
+    messageLandedWhileClosed(c, reply, new Date());
+  }
+
+  runNodeReplies(c, onDone);
 }
 
 /**
- * Re-render a thread view's bubbles and reset scroll to the bottom.
+ * Shared logic for a message that lands while the thread is closed: bump
+ * unread, update badge, mark dynamic, refresh lock notifications, play the
+ * notification sound, and show a banner. Used by both deliverMessage and
+ * runNodeReplies so there is a single code path (no duplication).
  * @param {Object} c - Conversation object
- * @param {HTMLElement} threadView - The thread view element
- * @param {HTMLElement} scrollEl - The thread's scroll container
+ * @param {string} message - Message text
+ * @param {Date} msgTime - Message timestamp
  */
-function renderThread(c, threadView, scrollEl) {
-  if (!scrollEl) return;
-  scrollEl.innerHTML = bubblesHTML(c);
-  scrollEl.scrollTop = scrollEl.scrollHeight;
-}
-
-/**
- * Handle a chip pick in a flow thread: type the chosen text, send it as a Me
- * bubble (send sound), then deliver replies and re-render chips for the next
- * node. Reference timing: typeIn 42 ms/char, 280 ms pre-send wait, 3200 ms
- * pre-reply wait, reply delay 900 + min(3500, len * 60) ms each.
- * @param {Object} c - Conversation object
- * @param {HTMLElement} threadView - The thread view element
- * @param {HTMLElement} scrollEl - The thread's scroll container
- * @param {Object} opt - The chosen flow option
- */
-async function chooseChip(c, threadView, scrollEl, opt) {
-  if (c.busy) return;
-  c.busy = true;
-  renderChoiceBlock(c, scrollEl, null); // remove the choice block immediately on pick
-
-  const fieldEl = threadView.querySelector('.ftxt');
-  const placeholder = fieldEl ? fieldEl.textContent : '';
-
-  // Type the chosen text into the composer field at the reference speed
-  // (42 ms/char), wait 280 ms, then send it as a Me bubble (send sound).
-  await typeInto(fieldEl, opt.label);
-  await sleep(280);
-
-  c.messages.push({ from: 'Me', text: opt.label, t: new Date() });
-  syncListRow(c);
+function messageLandedWhileClosed(c, message, msgTime) {
+  c.unread = (c.unread || 0) + 1;
+  updateMessagesBadge();
   setConversationDynamic(c.id);
-  if (fieldEl) {
-    fieldEl.textContent = placeholder;
+  const ctx = getPhoneContext();
+  const isLocked = ctx === 'lock' || ctx === 'pass';
+  if (isLocked) {
+    renderLockNotifications();
+  }
+  play(playNotif); // notification: lands while thread closed — notif.mp3
+  if (ctx !== 'lock') {
+    showNotificationBanner({
+      app: 'messages',
+      id: c.id,
+      title: c.with,
+      body: message,
+      avatar: c.avatar,
+      avatarIcon: c.avatarIcon,
+      open: c.id,
+      time: msgTime,
+    });
+  }
+  syncListRow(c);
+}
+
+/**
+ * Paint the live thread view from conversation state: bubbles from c.messages,
+ * the typing indicator from c.replyWaiting, the composer field reset to the
+ * placeholder, and the choice block when not busy and all replies are ready.
+ * Called whenever state changes while the thread is active, and when the
+ * thread view is shown (so a returning user sees the true current state).
+ * @param {Object} c - Conversation object
+ */
+function syncThreadView(c) {
+  const { el, scrollEl, fieldEl } = liveThread(c) || {};
+  if (!scrollEl) return;
+
+  renderBubbles(scrollEl, c);
+
+  if (c.replyWaiting) {
+    showTyping(el);
+  } else {
+    hideTyping(el);
+  }
+
+  if (fieldEl && !c.turnRunning) {
+    fieldEl.textContent = c.sms ? 'Text Message' : 'Message';
     fieldEl.classList.remove('typing');
   }
-  renderThread(c, threadView, scrollEl);
-  play(playSend); // Me bubble sent — sent.mp3
 
-  // Each follow-up pauses its delayMs, then types and sends like the first,
-  // sharing the exact same typing code path. c.busy stays true so a second
-  // tap cannot restart the sequence while it is running.
-  for (const fu of (opt.followUps || [])) {
-    await sleep(fu.delayMs || 0);
-    await typeInto(fieldEl, fu.text);
-    await sleep(280);
-    c.messages.push({ from: 'Me', text: fu.text, t: new Date() });
-    syncListRow(c);
-    setConversationDynamic(c.id);
+  renderChoiceBlock(c, (o) => chooseChip(c, o));
+}
+
+/**
+ * Run a single chip turn. c.turn = { opt, step, sent } where step is the
+ * index of the next Me bubble to send (0 = chosen text, 1..N = follow-ups)
+ * and sent holds the Me message objects this turn already pushed, so a
+ * cancelled turn can remove exactly those bubbles and no others.
+ * c.busy stays true from choice pick until the last reply of the next node
+ * is delivered. The turn is cancelled (and fully undone) the moment the
+ * thread stops being active: every await checks isThreadActive(c), and a
+ * cancelled turn never sends, plays sound, or advances to replies.
+ * Once the last Me bubble is pushed the turn is complete and is never undone
+ * — the 3200ms gap, the node advance and the replies run in the background
+ * even if the user leaves. Replies take the open or closed path per delivery.
+ * @param {Object} c - Conversation object
+ */
+async function runTurn(c) {
+  if (c.turnRunning) return; // guard: two turn loops never run at once
+  c.turnRunning = true;
+  c.busy = true;
+  c.turnToken = (c.turnToken || 0) + 1;
+  const token = c.turnToken;
+  const opt = c.turn.opt;
+  c.turn.sent = [];
+
+  renderChoiceBlock(c, null); // remove choice block; stays hidden while busy
+
+  const meBubbles = [opt.label, ...(opt.followUps || []).map((fu) => fu.text)];
+  const followUpDelays = (opt.followUps || []).map((fu) => fu.delayMs || 0);
+  const placeholder = c.sms ? 'Text Message' : 'Message';
+
+  const inactive = () => token !== c.turnToken || !isThreadActive(c);
+  const clearComposer = () => {
+    const { fieldEl } = liveThread(c) || {};
     if (fieldEl) {
       fieldEl.textContent = placeholder;
       fieldEl.classList.remove('typing');
     }
-    renderThread(c, threadView, scrollEl);
-    play(playSend); // Me bubble sent — sent.mp3
+  };
+
+  let cancelled = false;
+  while (c.turn && c.turn.step < meBubbles.length && token === c.turnToken) {
+    if (inactive()) { cancelled = true; break; }
+
+    const step = c.turn.step;
+    const text = meBubbles[step];
+
+    // Follow-ups (step > 0) wait their delay before typing.
+    if (step > 0) {
+      await sleep(followUpDelays[step - 1]);
+      if (inactive()) { cancelled = true; break; }
+    }
+
+    const { fieldEl } = liveThread(c) || {};
+    await typeInto(fieldEl, text, inactive); // stops mid-word if inactive
+    if (inactive()) { cancelled = true; break; }
+
+    await sleep(280); // pre-send wait
+    if (inactive()) { cancelled = true; break; }
+
+    // Push the Me bubble; no sound if the thread is already inactive.
+    const msg = { from: 'Me', text, t: new Date() };
+    c.messages.push(msg);
+    c.turn.sent.push(msg);
+    syncListRow(c);
+    setConversationDynamic(c.id);
+    if (inactive()) { cancelled = true; break; }
+    syncThreadView(c);
+    if (!inactive()) {
+      play(playSend); // Me bubble sent — sent.mp3 (no sound when inactive)
+    }
+
+    // Restore the composer to the placeholder after every send.
+    clearComposer();
+
+    c.turn.step = step + 1;
   }
 
-  // Reference gap before replies, then advance to the next node and let
-  // runNodeReplies deliver its replies (typing if open, plain if closed).
+  c.turnRunning = false;
+
+  if (cancelled) {
+    // Thread went inactive mid-turn: undo exactly this turn's Me bubbles,
+    // restore pre-tap state and refresh derived UI so the choice block shows
+    // again when the thread is live.
+    cancelTurn(c);
+    return;
+  }
+
+  // Replaced by a newer turn (defensive; chooseChip's busy guard makes this
+  // unreachable in practice). The newer turn owns c.busy from its own runTurn.
+  if (token !== c.turnToken) return;
+
+  // Turn complete: every Me bubble was pushed. Nothing is undone from here —
+  // the 3200ms gap, the node advance and the replies run in the background
+  // even if the user leaves. Replies take the open or closed path per delivery.
+  c.turn = null;
   await sleep(3200);
+  if (token !== c.turnToken) return;
+
   c.node = opt.next || (c.queue || []).shift() || null;
   c.flowRepliesDelivered = 0;
-  runNodeReplies(c, threadView, scrollEl, () => {
+  syncThreadView(c);
+  runNodeReplies(c, () => {
     c.busy = false;
-    renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, o));
+    syncThreadView(c);
   });
 }
+
+/**
+ * Cancel an in-progress turn and undo it: remove exactly the Me bubbles this
+ * turn already pushed (tracked on c.turn.sent), then restore the pre-tap
+ * state (c.turn = null, c.busy = false; c.node and c.flowRepliesDelivered
+ * untouched, no unread change) and refresh the derived UI so the choice block
+ * shows again when the thread is live. Idempotent: a second call does nothing
+ * (c.turn is null). Also invalidates c.turnToken so any sleeping runTurn loop
+ * exits without side effects.
+ * @param {Object} c - Conversation object
+ */
+function cancelTurn(c) {
+  if (!c.turn) return; // nothing to cancel, or already cancelled
+  c.turnToken = (c.turnToken || 0) + 1; // invalidate: loops/sleeps exit
+  const sent = c.turn.sent || [];
+  sent.forEach((msg) => {
+    const i = c.messages.indexOf(msg);
+    if (i >= 0) c.messages.splice(i, 1);
+  });
+  c.turn = null;
+  c.busy = false;
+  // c.node and c.flowRepliesDelivered are unchanged: the choice node is still
+  // current and its replies were already delivered, so the choice block may
+  // show again. No unread change.
+  syncListRow(c);
+  setConversationDynamic(c.id);
+  hideTyping(threadEl(c.id));
+  const { fieldEl } = liveThread(c) || {};
+  if (fieldEl) {
+    fieldEl.textContent = c.sms ? 'Text Message' : 'Message';
+    fieldEl.classList.remove('typing');
+  }
+  syncThreadView(c); // re-renders bubbles (undone) + choice block (not busy)
+}
+
+/**
+ * Handle a chip pick in a flow thread: start a resumable turn that types the
+ * chosen text as a Me bubble, then any follow-ups, then the 3200ms gap and
+ * replies for the next node. Reference timing: typeIn 42 ms/char, 280 ms
+ * pre-send wait, 3200 ms pre-reply wait.
+ * @param {Object} c - Conversation object
+ * @param {Object} opt - The chosen flow option
+ */
+function chooseChip(c, opt) {
+  if (c.busy || c.turnRunning) return;
+
+  // Cancel any in-progress turn for this conversation: guards against double
+  // start and two loops running. The new token invalidates any old runTurn.
+  c.turn = null;
+  c.turnToken = (c.turnToken || 0) + 1;
+
+  c.turn = { opt, step: 0 };
+  runTurn(c);
+}
+
 
 /**
  * Push a new view onto the stack with push-in animation (420ms).
@@ -454,7 +669,7 @@ function bubblesHTML(c) {
  * @param {HTMLElement} threadEl - The thread view element
  */
 function showTyping(threadEl) {
-  if (!threadEl || threadEl.querySelector('.typing')) return;
+  if (!threadEl || threadEl.querySelector('.scroll > .typing')) return;
   const scroll = threadEl.querySelector('.scroll');
   if (!scroll) return;
   const typing = document.createElement('div');
@@ -470,7 +685,7 @@ function showTyping(threadEl) {
  */
 function hideTyping(threadEl) {
   if (!threadEl) return;
-  const typing = threadEl.querySelector('.typing');
+  const typing = threadEl.querySelector('.scroll > .typing');
   if (typing) typing.remove();
 }
 
@@ -621,7 +836,7 @@ function wireListView(openWith) {
         // Mark the row's unread dot as read immediately
         const unreadSpan = row.querySelector('.unread');
         if (unreadSpan) unreadSpan.className = 'unread off';
-        // refreshHome() would update dock badge — stub for now
+        updateMessagesBadge();
         pushView(threadViewHTML(conv), (el) => wireThreadView(el, conv));
       }
     });
@@ -641,6 +856,7 @@ function wireListView(openWith) {
     const conv = SMS_CONVERSATIONS.find(c => c.id === openWith);
     if (conv) {
       conv.unread = 0;
+      updateMessagesBadge();
       const row = apps.querySelector('[data-conv="' + openWith + '"]');
       const unreadSpan = row && row.querySelector('.unread');
       if (unreadSpan) unreadSpan.className = 'unread off';
@@ -766,7 +982,14 @@ function wireThreadView(threadView, c) {
   // +63 999 999 9999 flow choice block: render when a flow node is current and the
   // thread is not busy. A pick sends the chosen text as a Me bubble and removes
   // the choice block. Typing, replies and sounds are added in Part C.
-  renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, threadView, scrollEl, o));
+  // A turn in progress when the thread was left is cancelled and undone, so
+  // the choice block shows again when the user returns. (A completed turn has
+  // c.turn === null and just syncs the view normally.)
+  if (c.turn) {
+    cancelTurn(c);
+  } else {
+    syncThreadView(c);
+  }
 
   // Keep the scroll bottom padding in sync with the composer height (reference
   // fitPad: padding-bottom = composer.offsetHeight + 14; 92px idle, grows
@@ -829,46 +1052,16 @@ export function deliverMessage(threadId, message, opts = {}) {
   if (!c) return;
   const msgTime = new Date();
   c.messages.push({ from: c.with, text: message, t: msgTime });
-  c.unread = (c.unread || 0) + 1;
 
-  const ctx = getPhoneContext();
-  const isLocked = ctx === 'lock' || ctx === 'pass';
   const threadWasOpen = !!threadEl(threadId);
 
   if (!threadWasOpen) {
-    play(playNotif); // notification: lands while thread closed — notif.mp3
-  }
-
-  // Mark conversation as dynamic so its lock notification uses latest message data.
-  // Re-render notifications when on lock/pass screen so the preview, timestamp,
-  // and ordering reflect the new message immediately.
-  setConversationDynamic(c.id);
-  if (isLocked) {
-    renderLockNotifications();
-  }
-
-  renderThreadView(c);
-
-  // Refresh the list row in place (preview, time, unread dot, ordering) so the
-  // list reflects the latest message without re-rendering the whole list, which
-  // would destroy an open thread view. syncListRow no-ops if the list/row is
-  // absent, so it is safe whether or not the list view is currently visible.
-  syncListRow(c);
-
-  // Surface a banner for new messages when the user is not in the Messages app
-  // and not on the lock screen (lock cards already cover it). The banner module
-  // suppresses the banner when the foreground app is Messages.
-  if (ctx !== 'lock') {
-    showNotificationBanner({
-      app: 'messages',
-      id: c.id,
-      title: c.with,
-      body: message,
-      avatar: c.avatar,
-      avatarIcon: c.avatarIcon,
-      open: c.id,
-      time: msgTime,
-    });
+    messageLandedWhileClosed(c, message, msgTime);
+  } else {
+    c.unread = (c.unread || 0) + 1;
+    updateMessagesBadge();
+    syncThreadView(c);
+    syncListRow(c);
   }
 }
 
@@ -884,14 +1077,15 @@ export function startFlow(threadId, nodeId, delayMs) {
   setTimeout(() => {
     const c = SMS_CONVERSATIONS.find(t => t.id === threadId);
     if (!c || !c.flow || !c.flow[nodeId]) return;
+    if (c.turn) return; // Don't reset flow state while a turn is in progress.
     const fnKey = threadId + '|' + nodeId;
     if (startedNodes.has(fnKey)) return;
     startedNodes.add(fnKey);
     c.node = nodeId;
     c.flowRepliesDelivered = 0;
-    const el = threadEl(threadId);
-    const open = !!el;
-    const scrollEl = open ? el.querySelector('.scroll') : null;
+    const lt = liveThread(c);
+    const open = !!lt; // thread must be the live foreground view
+    const scrollEl = open ? lt.scrollEl : null;
     const replies = (c.flow[nodeId] && c.flow[nodeId].replies) || [];
     const ctx = getPhoneContext();
     const isLocked = ctx === 'lock' || ctx === 'pass';
@@ -902,6 +1096,7 @@ export function startFlow(threadId, nodeId, delayMs) {
       });
       c.flowRepliesDelivered = replies.length; // mark delivered so chips show on open
       syncListRow(c);
+      updateMessagesBadge();
 
       // Mark conversation as dynamic and refresh lock notifications so the
       // preview, timestamp, and ordering reflect the new replies.
@@ -929,9 +1124,9 @@ export function startFlow(threadId, nodeId, delayMs) {
       return;
     }
     c.busy = true;
-    runNodeReplies(c, el, scrollEl, () => {
+    runNodeReplies(c, () => {
       c.busy = false;
-      renderChoiceBlock(c, scrollEl, (o) => chooseChip(c, el, scrollEl, o));
+      syncThreadView(c);
     });
   }, delayMs);
 }
