@@ -92,11 +92,27 @@ export function isAvailable() {
 }
 
 /**
- * Play SMS send tone (1250Hz triangle 50ms).
+ * Play SMS sent message sound (assets/audio/sent.mp3).
  * @returns {Promise<void>}
  */
 export function playSend() {
-  return playTone({ freq: 1250, dur: 0.05, gain: 0.02, type: 'triangle' });
+  return playFile(SEND_FILE, SEND_GAIN);
+}
+
+/**
+ * Play notification sound (assets/audio/notif.mp3).
+ * @returns {Promise<void>}
+ */
+export async function playNotif() {
+  return playFile(NOTIF_FILE, NOTIF_GAIN);
+}
+
+/**
+ * Play incoming-message sound (assets/audio/recv (edited).mp3).
+ * @returns {Promise<void>}
+ */
+export async function playRecv() {
+  return playFile(RECV_FILE, RECV_GAIN);
 }
 
 /**
@@ -187,4 +203,85 @@ export async function playIncomingCall() {
  */
 export function playDelete() {
   return playTone({ freq: 700, dur: 0.06, gain: 0.02, type: 'triangle' });
+}
+
+// ---- Audio-file playback (notifications / messages) ----
+// Fetch + decode once per file, cache the buffer, and play through the shared
+// AudioContext with a fresh source node per call so overlapping plays work.
+// A failed fetch/decode falls back to an HTMLAudioElement; total failure is
+// silent and never crashes the app.
+
+// Per-sound gain — single easy-to-find constants for volume tweaks.
+const NOTIF_FILE = 'notif.mp3';
+const NOTIF_GAIN = 1.0;
+const RECV_FILE = 'recv (edited).mp3';
+const RECV_GAIN = 1.0;
+const SEND_FILE = 'sent.mp3';
+const SEND_GAIN = 1.0;
+
+const AUDIO_DIR = 'assets/audio/';
+
+const fileBuffers = {};
+const fileLoading = {};
+
+function fileUrl(name) {
+  // encodeURI percent-encodes the space and parentheses in "recv (edited).mp3".
+  return AUDIO_DIR + encodeURI(name);
+}
+
+function loadBuffer(name) {
+  if (fileBuffers[name]) return Promise.resolve(fileBuffers[name]);
+  if (fileLoading[name]) return fileLoading[name];
+  const p = (async () => {
+    const res = await fetch(fileUrl(name));
+    const ab = await res.arrayBuffer();
+    const ctx = getContext();
+    if (!ctx) throw new Error('no audio context');
+    fileBuffers[name] = await ctx.decodeAudioData(ab);
+    return fileBuffers[name];
+  })();
+  fileLoading[name] = p;
+  p.catch(() => {}); // silent — audio is optional
+  return p;
+}
+
+// Non-blocking preload at startup so the first play has no fetch/decode delay.
+loadBuffer(NOTIF_FILE);
+loadBuffer(RECV_FILE);
+loadBuffer(SEND_FILE);
+
+/**
+ * Play an audio file from assets/audio through the shared AudioContext.
+ * Overlapping plays are allowed (a fresh source node per play). On fetch or
+ * decode failure falls back to an HTMLAudioElement; if that fails too, fails
+ * silently. Never throws to the caller.
+ * @param {string} name - file name, e.g. 'notif.mp3'
+ * @param {number} gain - peak gain 0..1 (default 1.0)
+ * @returns {Promise<void>}
+ */
+export async function playFile(name, gain = 1.0) {
+  const ctx = getContext();
+  if (!ctx) return;
+  let buf;
+  try {
+    buf = await loadBuffer(name);
+  } catch (_) {
+    buf = undefined;
+  }
+  if (buf) {
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    const g = ctx.createGain();
+    g.gain.value = gain;
+    src.connect(g).connect(ctx.destination);
+    src.start();
+    return;
+  }
+  try {
+    const audio = new Audio(fileUrl(name));
+    audio.volume = gain;
+    await audio.play().catch(() => {});
+  } catch (_) {
+    // ignore — audio is optional
+  }
 }

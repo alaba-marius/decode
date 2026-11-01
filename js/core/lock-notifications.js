@@ -2,7 +2,7 @@
 // Lock screen notification system for Messages app
 // Builds notification cards, manages lifecycle, handles events via delegation.
 import { $, qa } from './render.js';
-import { playDing } from './audio.js';
+import { playNotif } from './audio.js';
 import { STORY, getCurrentDayData } from '../data/story.js';
 
 /**
@@ -261,7 +261,7 @@ export function addLockNotification(notif, opts = {}) {
   // Play sound if phone is on lock screen
   const phone = document.getElementById('phone');
   if (phone && phone.dataset.ctx === 'lock') {
-    playDing();
+    playNotif();
   }
 }
 
