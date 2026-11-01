@@ -20,6 +20,7 @@ import {
   renderLockNotifications,
   wireLockNotifications
 } from './lock-notifications.js';
+import { showNotificationBanner, hideNotificationBanner, registerNotificationApp } from './notification-banner.js';
 
 // Internal state
 let initialized = false;
@@ -29,6 +30,7 @@ let passcodeFails = 0;
 let homePopulated = false;
 let wallpaperVersion = 0;
 let flowStarted = false;
+let foregroundApp = null; // id of the app currently open, or null on home/lock/pass
 
 // Notification tap target (set when a notification is tapped, cleared on unlock)
 let pendingOpen = null;
@@ -501,6 +503,8 @@ export function showLockScreen() {
   setPhoneContext('lock');
   passcodeBuffer = '';
   passcodeFails = 0;
+  setForegroundApp(null);
+  hideNotificationBanner();
 
   // Clear pending open action (notification tap was cancelled)
   clearPendingOpenAction();
@@ -517,13 +521,14 @@ export function showLockScreen() {
  */
 export async function goHome() {
   hideNC();
-  hideBanner();
+  hideNotificationBanner();
   hideNavTip();
   hideSwitcher();
   if (!homePopulated) {
     await populateHomeScreen();
     homePopulated = true;
   }
+  setForegroundApp(null);
   setPhoneContext('home');
   playClick();
 }
@@ -541,6 +546,7 @@ export function showPasscode(playSound = true) {
   setPhoneContext('pass');
   passcodeBuffer = '';
   passcodeFails = 0;
+  setForegroundApp(null);
   // Set static texts
   const title = $('passTitle');
   if (title) title.textContent = 'Enter Passcode';
@@ -634,6 +640,23 @@ export function setPendingOpenAction(open) {
  */
 export function clearPendingOpenAction() {
   pendingOpen = null;
+}
+
+/**
+ * Get the id of the app currently in the foreground, or null when on home/
+ * lock/pass/hello.
+ * @returns {string|null}
+ */
+export function getForegroundApp() {
+  return foregroundApp;
+}
+
+/**
+ * Set the foreground app id.
+ * @param {string|null} id
+ */
+export function setForegroundApp(id) {
+  foregroundApp = id;
 }
 
 /**
@@ -772,25 +795,38 @@ async function populateHomeScreen() {
 }
 
 /**
- * Open an app by name.
+ * Open an app by name. When called from inside another app (context 'app'),
+ * closes the current app first, then opens the target from home.
  */
 export function openApp(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (hasClass(apps, 'closing')) return;
-  if (getPhoneContext() !== 'home') return;
+  const ctx = getPhoneContext();
+  if (ctx === 'app') {
+    // Leaving the current app: close it, then open the target from home.
+    closeApp().then(() => openTarget(appName, arg));
+    return;
+  }
+  if (ctx !== 'home') return;
+  openTarget(appName, arg);
+}
 
+function openTarget(appName, arg) {
+  const apps = $('apps');
+  if (!apps) return;
+  if (getPhoneContext() !== 'home') return;
   const launchers = { settings: settingsApp, messages: messagesApp };
   const launcher = launchers[appName];
   if (!launcher) return;
-
+  setForegroundApp(appName);
   launcher(arg);
   apps.hidden = false;
   removeClass(apps, 'closing');
   removeClass(apps, 'from-card');
   addClass(apps, 'open');
   hideNC();
-  hideBanner();
+  hideNotificationBanner();
   playClick();
 }
 
@@ -804,13 +840,12 @@ export async function closeApp() {
 
   addClass(apps, 'closing');
   await goHome();
-
-  setTimeout(() => {
-    removeClass(apps, 'open');
-    removeClass(apps, 'closing');
-    clear(apps);
-    apps.hidden = true;
-  }, 320);
+  await new Promise((resolve) => setTimeout(resolve, 320));
+  removeClass(apps, 'open');
+  removeClass(apps, 'closing');
+  clear(apps);
+  apps.hidden = true;
+  setForegroundApp(null);
 }
 
 /**

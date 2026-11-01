@@ -11,14 +11,12 @@ import { STORY, getCurrentDayData } from '../data/story.js';
  */
 const iMessageIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="a" x1="60" x2="60" y2="120" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#5cf777"></stop><stop offset="1" stop-color="#0dbc29"></stop></linearGradient></defs><rect width="120" height="120" fill="url(#a)" rx="26"></rect><path fill="#fefefe" d="M60.51,21.51c-24.3,0-44,16.12-44,36,0,12.64,8,23.75,20,30.17a2,2,0,0,1,1,2.46,18,18,0,0,1-5.55,7.3,1,1,0,0,0,.81,1.76,35.84,35.84,0,0,0,14.54-6,3.92,3.92,0,0,1,3.07-.71,53.51,53.51,0,0,0,10.15,1c24.3,0,44-16.12,44-36S84.81,21.51,60.51,21.51Z"></path></svg>`;
 
-// iOS-style generic person silhouette for contacts without a profile picture
-// (gradient-circle avatar with an icon instead of a letter).
-const personIcon = `<svg viewBox="0 0 135 135" width="100%" height="100%" fill="#fff" aria-hidden="true"><ellipse cx="67" cy="51" rx="24.5" ry="25.5"/><path d="M25 105C25 95 42 89 67 89C92 89 109 95 109 105C109 116 92 125 67 125C42 125 25 116 25 105Z"/></svg>`;
-
 /**
  * Escape HTML special characters.
+ * @param {string} str
+ * @returns {string}
  */
-function esc(str) {
+export function esc(str) {
   return String(str)
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
@@ -26,6 +24,10 @@ function esc(str) {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#039;');
 }
+
+// iOS-style generic person silhouette for contacts without a profile picture
+// (gradient-circle avatar with an icon instead of a letter).
+const personIcon = `<svg viewBox="0 0 135 135" width="100%" height="100%" fill="#fff" aria-hidden="true"><ellipse cx="67" cy="51" rx="24.5" ry="25.5"/><path d="M25 105C25 95 42 89 67 89C92 89 109 95 109 105C109 116 92 125 67 125C42 125 25 116 25 105Z"/></svg>`;
 
 /**
  * Avatar gradients for notifications (indexed by conversation position).
@@ -66,11 +68,11 @@ function getAvatarIndex(id) {
 /**
  * Format relative time for lock notifications (e.g., "5 min ago", "2d ago").
  * Mirrors the formatAgo helper in messages.js so notifications stay
- independent of the Messages module (avoids a circular import).
+ * independent of the Messages module (avoids a circular import).
  * @param {Date} t - The timestamp to format
  * @returns {string} Relative time string
  */
-function formatAgo(t) {
+export function formatAgo(t) {
   const now = new Date();
   const diffMs = now - t;
 
@@ -150,9 +152,12 @@ export function buildNotifications() {
 
 /**
  * Build the app icon overlay for a notification.
- * For Messages, shows green iMessage icon.
+ * For Messages, shows green iMessage icon; other apps get a generic fallback.
+ * Exported so the notification banner can reuse the same app-badge markup.
+ * @param {string} app - Source app id
+ * @returns {string} SVG HTML
  */
-function buildAppIcon(app) {
+export function buildAppIcon(app) {
   if (app === 'messages') {
     return iMessageIcon;
   }
@@ -167,13 +172,7 @@ function buildAppIcon(app) {
  * @param {Object} notif - Notification data { id, app, title, body, ago, open, who }
  * @returns {string} HTML for the button.notif element
  */
-export function renderLockNotificationCard(notif) {
-  const appIcon = buildAppIcon(notif.app);
-
-  // Build avatar: use contact profile picture if available, else gradient initials.
-  // The avatar source comes from the conversation object (single source of truth),
-  // never hardcoded here. Falls back to gradient initials for contacts without a
-  // profile picture.
+export function buildAvatarHTML(notif) {
   let avatarInner;
   let avatarStyle = '';
   let avatarClass = '';
@@ -189,14 +188,12 @@ export function renderLockNotificationCard(notif) {
     avatarInner = `<span class="n-avatar-initials">${initials}</span>`;
     avatarStyle = ` style="background:${avatarGrad}"`;
   }
+  const appIcon = buildAppIcon(notif.app);
+  return `<span class="n-avatar${avatarClass}"${avatarStyle}>${avatarInner}<span class="n-app-badge">${appIcon}</span></span>`;
+}
 
-  // Build avatar with iMessage icon overlay
-  const avatar = `
-    <span class="n-avatar${avatarClass}"${avatarStyle}>
-      ${avatarInner}
-      <span class="n-app-badge">${appIcon}</span>
-    </span>
-  `;
+export function renderLockNotificationCard(notif) {
+  const avatar = buildAvatarHTML(notif);
 
   const title = esc(notif.title || 'Unknown');
   const body = esc(notif.body || '');

@@ -2,12 +2,28 @@
 // Messages app — conversation list and thread view (Step 4a: list view + launcher)
 
 import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext, getPhoneContext, showBanner } from '../core/render.js';
-import { renderLockNotifications, setConversationDynamic } from '../core/lock-notifications.js';
+import { renderLockNotifications, setConversationDynamic, buildAppIcon, clearLockNotification } from '../core/lock-notifications.js';
 import { STORY } from '../data/story.js';
+import { openApp } from '../core/app.js';
+import { registerNotificationApp, showNotificationBanner } from '../core/notification-banner.js';
 import { playClick, playSend, playRecv, playNotif, isAvailable } from '../core/audio.js';
 
 // Get SMS conversations from STORY.apps.sms
 const SMS_CONVERSATIONS = STORY.apps?.sms || [];
+
+// Register Messages as a notification source app so banner taps open the
+// Messages thread, clear the matching lock card, and mark the thread read.
+registerNotificationApp({
+  id: 'messages',
+  name: 'Messages',
+  icon: buildAppIcon('messages'),
+  open: (threadId) => {
+    clearLockNotification(threadId);
+    const c = SMS_CONVERSATIONS.find(t => t.id === threadId);
+    if (c) c.unread = 0;
+    openApp('messages', threadId);
+  },
+});
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -838,6 +854,22 @@ export function deliverMessage(threadId, message, opts = {}) {
   // would destroy an open thread view. syncListRow no-ops if the list/row is
   // absent, so it is safe whether or not the list view is currently visible.
   syncListRow(c);
+
+  // Surface a banner for new messages when the user is not in the Messages app
+  // and not on the lock screen (lock cards already cover it). The banner module
+  // suppresses the banner when the foreground app is Messages.
+  if (ctx !== 'lock') {
+    showNotificationBanner({
+      app: 'messages',
+      id: c.id,
+      title: c.with,
+      body: message,
+      avatar: c.avatar,
+      avatarIcon: c.avatarIcon,
+      open: c.id,
+      time: msgTime,
+    });
+  }
 }
 
 /**
@@ -878,6 +910,21 @@ export function startFlow(threadId, nodeId, delayMs) {
         renderLockNotifications();
       }
 
+      // Show the latest reply as a banner when not inside Messages / not on lock.
+      if (replies.length && ctx !== 'lock') {
+        const last = replies[replies.length - 1];
+        showNotificationBanner({
+          app: 'messages',
+          id: threadId,
+          title: c.with,
+          body: last,
+          avatar: c.avatar,
+          avatarIcon: c.avatarIcon,
+          open: threadId,
+          time: new Date(),
+        });
+      }
+
       play(playNotif); // notification: messages land while thread closed — notif.mp3
       return;
     }
@@ -891,7 +938,10 @@ export function startFlow(threadId, nodeId, delayMs) {
 
 // Expose flow control for automation/testing
 if (typeof window !== 'undefined') {
-  window.__kn = { startFlow, deliverMessage, setContactAvatar };
+  window.__kn = window.__kn || {};
+  window.__kn.startFlow = startFlow;
+  window.__kn.deliverMessage = deliverMessage;
+  window.__kn.setContactAvatar = setContactAvatar;
 }
 
 /**

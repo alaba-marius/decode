@@ -581,6 +581,48 @@ svg { display: block; }
 #banner.on { transform: translateY(42px); }
 #banner.drag { transition: none; }
 
+/* Banner inner content (iOS-style) */
+#banner .kn-banner-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+#banner .kn-banner-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+#banner .kn-banner-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: #fff;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+#banner .kn-banner-time {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.7);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+#banner .kn-banner-body {
+  font-size: 15px;
+  color: rgba(255, 255, 255, 0.9);
+  line-height: 1.35;
+  margin-top: 1px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 /* Pull Zone */
 #pullZone {
   position: absolute;

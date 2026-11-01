@@ -1,6 +1,8 @@
 // js/core/render.js
 // Safe DOM rendering utilities — matches existing HTML/CSS conventions.
 
+import { showNotificationBanner, hideNotificationBanner } from './notification-banner.js';
+
 /**
  * Get element by ID safely.
  * @param {string} id - Element ID (without #).
@@ -261,15 +263,9 @@ export function hideNC() {
  * @param {HTMLElement|null} [avatar] - Optional avatar element.
  * @returns {boolean}
  */
-export function showBanner(msg, avatar) {
-  const banner = $('banner');
-  if (!banner) return false;
-  banner.innerHTML = '';
-  if (avatar) banner.appendChild(avatar.cloneNode(true));
-  const span = document.createElement('span');
-  span.textContent = msg;
-  banner.appendChild(span);
-  return addClass(banner, 'on');
+export function showBanner(notif) {
+  if (!notif) return false;
+  return Boolean(showNotificationBanner(notif));
 }
 
 /**
@@ -277,7 +273,8 @@ export function showBanner(msg, avatar) {
  * @returns {boolean}
  */
 export function hideBanner() {
-  return removeClass($('banner'), 'on');
+  hideNotificationBanner();
+  return true;
 }
 
 /**
