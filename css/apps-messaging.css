@@ -43,16 +43,78 @@
 .b-img .media { width: 100%; height: 100%; }
 .status-line { text-align: right; font-size: 11.5px; color: var(--label2); margin: -4px 2px 8px; }
 .status-line b { font-weight: 600; }
-.scroll .typing { display: flex; gap: 4px; padding: 12px 14px; }
-.scroll .typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--label2); animation: typ 1.2s infinite; }
-.scroll .typing i:nth-child(2) { animation-delay: .15s; }
-.scroll .typing i:nth-child(3) { animation-delay: .3s; }
+.scroll .typing {
+  display: flex;
+  padding: 12px 14px;
+}
+.scroll .typing .typing-bubble {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: var(--bubble-them);
+  border-radius: 18px;
+  padding: 9px 12px;
+  animation: typingPop 0.25s cubic-bezier(0.17, 0.89, 0.32, 1.3) both;
+}
+.scroll .typing .typing-bubble::before,
+.scroll .typing .typing-bubble::after {
+  content: "";
+  position: absolute;
+  background: var(--bubble-them);
+  border-radius: 50%;
+}
+.scroll .typing .typing-bubble::before {
+  width: 11px;
+  height: 11px;
+  bottom: -4px;
+  left: -4px;
+}
+.scroll .typing .typing-bubble::after {
+  width: 7px;
+  height: 7px;
+  bottom: -12px;
+  left: -10px;
+}
+.scroll .typing i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--label2);
+  opacity: 0.55;
+  animation: typingDot 1.4s infinite ease-in-out both;
+}
+.scroll .typing i:nth-child(2) { animation-delay: 0.18s; }
+.scroll .typing i:nth-child(3) { animation-delay: 0.36s; }
+@keyframes typingPop {
+  0% { opacity: 0; transform: scale(0.8) translateY(6px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+@keyframes typingDot {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.25); opacity: 1; }
+}
 .new { animation: bubIn .35s cubic-bezier(.2,.9,.25,1) both; }
 .composer { position: absolute; bottom: 0; left: 0; right: 0; padding: 8px 12px 34px; display: flex; align-items: center; gap: 10px; background: var(--bar); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); flex-direction: column; align-items: stretch; }
 .composer .cbar { display: flex; align-items: center; gap: 10px; }
-.sms-chips .chip { border-color: var(--bubble-me); color: var(--bubble-me); }
-.composer .sms-chips small i { background: var(--bubble-me); }
 .composer .field .ftxt.typing { color: var(--label); }
+.composer .field .ftxt.typing::after {
+  /* Blinking text caret shown while the composer is in the .typing state.
+     inline-block keeps it glued to the end of the typed text without shifting
+     layout or changing field height. */
+  content: "";
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 2px;
+  background: var(--bubble-me);
+  border-radius: 1px;
+  vertical-align: baseline;
+  animation: caretBlink 1s steps(1) infinite;
+}
+@keyframes caretBlink {
+  50% { opacity: 0; }
+}
 
 /* Unknown Number flow choice block — rendered inside the chat scroll as a
    green sent-style bubble with white pill buttons (never in the composer).
