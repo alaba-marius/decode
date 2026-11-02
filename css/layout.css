@@ -210,8 +210,8 @@ svg { display: block; }
 .phone[data-lighthome="1"] .spot { background: rgba(0, 0, 0, 0.12); color: #1d1d1f; }
 .phone[data-lighthome="1"] .dock { background: rgba(255, 255, 255, 0.35); }
 
-.phone[data-ctx="pass"] .wall { filter: blur(24px) brightness(0.7); transform: scale(1.08); }
-.phone[data-ctx="pass"] .wall-photo { filter: blur(24px) brightness(0.7); transform: scale(1.08); }
+.phone[data-ctx="pass"] .wall { filter: blur(24px) brightness(0.62); transform: scale(1.08); }
+.phone[data-ctx="pass"] .wall-photo { filter: blur(24px) brightness(0.62); transform: scale(1.08); }
 .phone[data-ctx="home"] .wall { filter: brightness(0.92); }
 
 /* Lock Screen Container - fills phone height, flex column for proper anchoring */
@@ -241,6 +241,18 @@ svg { display: block; }
   pointer-events: none;
 }
 
+/* Lock content container - drag-follow surface for the swipe-up gesture */
+#lkc {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  transform-origin: top;
+  transition: transform 380ms cubic-bezier(0.3, 0.7, 0.2, 1), opacity 380ms cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+
 /* Bottom controls on lock screen: side‑by‑side */
 .lock-bottom {
   display: flex;
@@ -257,14 +269,16 @@ svg { display: block; }
 .lock-bottom .round:last-child { margin-right: 15px; }
 
 /* Lock‑screen clock & date typography */
-.phone[data-ctx="lock"] #lockDate {
+.phone[data-ctx="lock"] #lockDate,
+.phone[data-ctx="pass"] #lockDate {
   font-size: 21px;
   font-weight: 600;
   line-height: normal;
   margin-bottom: 4px;
   color: #fff;
 }
-.phone[data-ctx="lock"] #lockTime {
+.phone[data-ctx="lock"] #lockTime,
+.phone[data-ctx="pass"] #lockTime {
   font-size: 96px;
   font-weight: 700;
   line-height: 1;
