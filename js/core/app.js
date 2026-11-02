@@ -59,6 +59,7 @@ export function init() {
 
   // Wire lock screen gestures
   wireLockScreen();
+  wireLockDrag();
 
   // Wire passcode screen (keypad, backspace, submit)
   wirePasscode();
@@ -213,8 +214,8 @@ function wireLockScreen() {
   // Use onPointer directly with longer swipeMaxTime (600ms) to accommodate swipes starting on homebar
   // which take longer due to pointerleave on the small homebar element
   const cleanup = onPointer(phone, {
-    onSwipe: (dir) => {
-      if (dir === 'up' && getPhoneContext() === 'lock') {
+    onSwipe: (dir, _dist, e) => {
+      if (dir === 'up' && getPhoneContext() === 'lock' && !e.target.closest('#lkc')) {
         showPasscode(false); // No sound for swipe-up on lock screen
       }
     },
@@ -240,6 +241,143 @@ function wireLockScreen() {
     });
     cleanupFns.push(camCleanup);
   }
+}
+
+
+/**
+ * Wire the lock-screen swipe-up gesture on #lkc.
+ *
+ * Drag-follow: #lkc tracks the pointer 1:1 (translateY = dy, opacity =
+ * 1 + dy/500) and the wallpaper blur/brightness track the drag per the
+ * reference formulas.
+ *
+ * Commit on release only: upward drag strictly past 70px, or a short tap,
+ * keeps #lock in place and fades the passcode in over the blurred wallpaper
+ * (Approach B). Below threshold, #lkc snaps back (cancel).
+ *
+ * pointerdown inside a <button> starts no drag (dead band) so notification,
+ * flashlight and camera buttons keep their normal tap behaviour.
+ */
+function wireLockDrag() {
+  const lkc = $('lkc');
+  const wall = $('wall');
+  if (!lkc || !wall) return;
+
+  let state = null; // { pointerId, startY, moved }
+
+  const releaseCapture = () => {
+    if (
+      state &&
+      typeof lkc.hasPointerCapture === 'function' &&
+      lkc.hasPointerCapture(state.pointerId)
+    ) {
+      lkc.releasePointerCapture(state.pointerId);
+    }
+    state = null;
+  };
+
+  const wallFilterFor = (dy) => {
+    const up = Math.max(0, -dy);
+    const blur = Math.min(24, up / 8);
+    const brightness = Math.max(0.62, 1 - Math.min(0.38, up / 700));
+    return `blur(${blur}px) brightness(${brightness})`;
+  };
+
+  const applyDrag = (dy) => {
+    if (dy > 0) {
+      lkc.style.transform = 'translateY(0)';
+      lkc.style.opacity = '1';
+      wall.style.filter = '';
+      return;
+    }
+    lkc.style.transform = `translateY(${dy}px)`;
+    lkc.style.opacity = String(1 + dy / 500);
+    wall.style.filter = wallFilterFor(dy);
+  };
+
+  const settleLkc = (transform, opacity, transition) => {
+    lkc.style.transition = transition;
+    lkc.offsetHeight;
+    lkc.style.transform = transform;
+    lkc.style.opacity = opacity;
+  };
+
+  const endDrag = (e) => {
+    if (!state || e.pointerId !== state.pointerId) return;
+    const endY = e.clientY;
+    const d = state.startY - endY;
+    const dy = endY - state.startY;
+    const justTap = !state.moved && Math.abs(dy) > 6;
+    const commit = d > 70 || justTap;
+
+    releaseCapture();
+
+    if (commit) {
+      settleLkc(
+        'translateY(-120px)',
+        '0',
+        'transform 380ms cubic-bezier(0.3, 0.7, 0.2, 1), opacity 380ms cubic-bezier(0.3, 0.7, 0.2, 1)'
+      );
+      setPhoneContext('pass');
+      wall.style.filter = '';
+      passcodeBuffer = '';
+      passcodeFails = 0;
+      setForegroundApp(null);
+      const title = $('passTitle');
+      if (title) title.textContent = 'Enter Passcode';
+      const hint = $('passHint');
+      if (hint) hint.textContent = '';
+      updateDots();
+    } else {
+      settleLkc(
+        'translateY(0)',
+        '1',
+        'transform 450ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 450ms cubic-bezier(0.2, 0.9, 0.25, 1)'
+      );
+      wall.style.filter = '';
+    }
+  };
+
+  lkc.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      if (state) return;
+      const buttonDown = e.target.closest('button') !== null;
+      if (buttonDown) return;
+      try {
+        lkc.setPointerCapture(e.pointerId);
+      } catch (err) {
+        // capture not supported; continue without it
+      }
+      state = { pointerId: e.pointerId, startY: e.clientY, moved: false };
+      lkc.style.transition = 'none';
+    },
+    { passive: false }
+  );
+
+  lkc.addEventListener(
+    'pointermove',
+    (e) => {
+      if (!state || e.pointerId !== state.pointerId) return;
+      const dy = e.clientY - state.startY;
+      state.moved = state.moved || Math.abs(dy) > 10;
+      applyDrag(dy);
+    },
+    { passive: false }
+  );
+
+  lkc.addEventListener('pointerup', endDrag);
+  lkc.addEventListener('pointercancel', (e) => {
+    if (!state || e.pointerId !== state.pointerId) return;
+    releaseCapture();
+    settleLkc(
+      'translateY(0)',
+      '1',
+      'transform 450ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 450ms cubic-bezier(0.2, 0.9, 0.25, 1)'
+    );
+    wall.style.filter = '';
+  });
 }
 
 /**
@@ -515,6 +653,16 @@ export function showLockScreen() {
   // Slide lock screen down
   removeClass(lock, 'away');
   setPhoneContext('lock');
+
+  // Restore lock content to resting state (was translated to -120px / opacity 0 on commit)
+  const lkc = $('lkc');
+  if (lkc) {
+    lkc.style.transition = 'transform 450ms cubic-bezier(0.2, 0.9, 0.25, 1), opacity 450ms cubic-bezier(0.2, 0.9, 0.25, 1)';
+    lkc.offsetHeight;
+    lkc.style.transform = 'translateY(0)';
+    lkc.style.opacity = '1';
+  }
+
   passcodeBuffer = '';
   passcodeFails = 0;
   setForegroundApp(null);
