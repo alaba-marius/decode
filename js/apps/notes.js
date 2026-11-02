@@ -5,8 +5,6 @@ import { playClick } from '../core/audio.js';
 import { setForegroundApp } from '../core/app.js';
 
 const NOTES_KEY = 'notes'; // stored as 'drb:notes'
-const SEED_VERSION = 3; // v3: single seeded note, replaces old v2 seed notes
-const SEEDED_KEY = 'notes-seed-v'; // stored as 'drb:notes-seed-v'
 const SEED_ID = 'note-mga-bibilhin';
 const OLD_SEED_IDS = ['note-things', 'note-what-happened', 'note-songs'];
 
@@ -19,11 +17,12 @@ let viewTransitionBusy = false;
 /* ---------- Data ---------- */
 
 function seedNote() {
-  const ts = Date.now() - 30 * 60 * 1000; // created/modified = now minus 30 min, computed once
+  const ref = get('referenceDate', Date.now());
+  const ts = ref - 2 * 24 * 60 * 60 * 1000; // 2 days before reference date (set on unlock)
   return {
     id: SEED_ID,
-    title: 'Mga Bibilhin',
-    content: '- suka\n- toyo\n- paminta\n- asukal',
+    title: 'Items to Buy',
+    content: '- Vinegar\n- Soy sauce\n- Black Pepper\n- Sugar',
     created: ts,
     modified: ts,
     folder: null,
@@ -42,14 +41,6 @@ function loadNotes() {
 
 function saveNotes(notes) {
   try { set(NOTES_KEY, notes); return true; } catch (_) { return false; }
-}
-
-function isSeeded() {
-  return get(SEEDED_KEY, 0) === SEED_VERSION;
-}
-
-function markSeeded() {
-  try { set(SEEDED_KEY, SEED_VERSION); } catch (_) { /* ignore */ }
 }
 
 /* ---------- View stack (push/pop, same pattern as settings.js) ---------- */
@@ -276,14 +267,19 @@ export function notesApp() {
   if (!apps) return;
 
   let notes = loadNotes();
-  if (!isSeeded()) {
-    notes = notes.filter(n => !OLD_SEED_IDS.includes(n.id));
-    if (!notes.find(n => n.id === SEED_ID)) {
-      notes.push(seedNote());
-    }
-    saveNotes(notes);
-    markSeeded();
+
+  // Remove old seed notes if present
+  notes = notes.filter(n => !OLD_SEED_IDS.includes(n.id));
+
+  // Ensure current seed note exists and matches the latest definition
+  const seedIdx = notes.findIndex(n => n.id === SEED_ID);
+  const seed = seedNote();
+  if (seedIdx === -1) {
+    notes.push(seed);
+  } else {
+    notes[seedIdx] = seed;
   }
+  saveNotes(notes);
 
   renderListView(notes);
 

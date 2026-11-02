@@ -3,6 +3,7 @@
 // Builds notification cards, manages lifecycle, handles events via delegation.
 import { $, qa } from './render.js';
 import { playNotif } from './audio.js';
+import { get } from '../core/storage.js';
 import { STORY, getCurrentDayData } from '../data/story.js';
 
 /**
@@ -73,7 +74,7 @@ function getAvatarIndex(id) {
  * @returns {string} Relative time string
  */
 export function formatAgo(t) {
-  const now = new Date();
+  const now = new Date(get('referenceDate', Date.now()));
   const diffMs = now - t;
 
   const minutes = Math.floor(diffMs / 60000);
