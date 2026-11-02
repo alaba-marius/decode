@@ -587,6 +587,14 @@ export async function unlock() {
   await goHome();
   playConfirm();
 
+  // Set reference date on first unlock — dynamic dates (notes seed, message
+  // timestamps) are computed relative to this captured date/time until a story
+  // restart clears it
+  const refDate = get('referenceDate');
+  if (!refDate) {
+    set('referenceDate', Date.now());
+  }
+
   // Handle notification tap target
   if (pendingOpen) {
     const [appName, threadId] = pendingOpen;

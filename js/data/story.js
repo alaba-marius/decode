@@ -1,3 +1,7 @@
+import { get } from '../core/storage.js';
+
+const REF = get('referenceDate', Date.now());
+
 // Story data — neutral placeholders (replaces original character-driven narrative)
 export const STORY = {
   // Day 1: Initial setup
@@ -168,8 +172,8 @@ export const STORY = {
         sms: true,
         hint: { text: '0525', afterFails: 1, delayMs: 2000 },
         messages: [
-          { from: '+63 999 999 9999', text: 'Unlock it.', t: new Date(Date.now() - 172800000) },
-          { from: '+63 999 999 9999', text: 'Faster.', t: new Date(Date.now() - 300000) },
+          { from: '+63 999 999 9999', text: 'Unlock it.', t: new Date(REF - 172800000) },
+          { from: '+63 999 999 9999', text: 'Faster.', t: new Date(REF - 300000) },
         ],
         unread: 0,
         node: 'start',
@@ -221,7 +225,7 @@ export const STORY = {
         with: 'managernim',
         sms: false,
         messages: [
-          { from: 'managernim', text: 'REPLY ASAP XINYU', t: new Date(Date.now() - 18000000) }, // 5 hrs ago
+          { from: 'managernim', text: 'REPLY ASAP XINYU', t: new Date(REF - 18000000) }, // 5 hrs ago
         ],
         unread: 1,
         node: null,
@@ -237,7 +241,7 @@ export const STORY = {
         with: 'bff 4ever!!',
         sms: false,
         messages: [
-          { from: 'bff 4ever!!', text: 'baks????? kinakabahan ako sayo ha', t: new Date(Date.now() - 360000000) }, // 10 hrs ago
+          { from: 'bff 4ever!!', text: 'baks????? kinakabahan ako sayo ha', t: new Date(REF - 36000000) }, // 10 hrs ago
         ],
         unread: 1,
         node: null,
@@ -252,7 +256,7 @@ export const STORY = {
         with: 'DO NOT REPLY',
         sms: false,
         messages: [
-          { from: 'DO NOT REPLY', text: 'hey i\'m worried about you', t: new Date(Date.now() - 28800000) }, // 8 hrs ago
+          { from: 'DO NOT REPLY', text: 'hey i\'m worried about you', t: new Date(REF - 28800000) }, // 8 hrs ago
         ],
         unread: 1,
         node: null,
@@ -268,7 +272,7 @@ export const STORY = {
         with: 'lover',
         sms: false,
         messages: [
-          { from: 'lover', text: 'text me back okay?', t: new Date(Date.now() - 86400000) }, // 1d ago
+          { from: 'lover', text: 'text me back okay?', t: new Date(REF - 86400000) }, // 1d ago
         ],
         unread: 1,
         node: null,
@@ -283,7 +287,7 @@ export const STORY = {
         with: 'chaechae',
         sms: false,
         messages: [
-          { from: 'chaechae', text: 'I\'m sorry ate T_T', t: new Date(Date.now() - 172800000) }, // 2d ago
+          { from: 'chaechae', text: 'I\'m sorry ate T_T', t: new Date(REF - 172800000) }, // 2d ago
         ],
         unread: 1,
         node: null,

@@ -2,6 +2,7 @@
 // Messages app — conversation list and thread view (Step 4a: list view + launcher)
 
 import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext, getPhoneContext, showBanner, setMessagesBadge } from '../core/render.js';
+import { get } from '../core/storage.js';
 import { renderLockNotifications, setConversationDynamic, buildAppIcon, clearLockNotification } from '../core/lock-notifications.js';
 import { STORY } from '../data/story.js';
 import { openApp, getForegroundApp } from '../core/app.js';
@@ -559,7 +560,7 @@ function resetViewStack(mainViewEl) {
  * @returns {string}
  */
 function formatTime(t) {
-  const now = new Date();
+  const now = new Date(get('referenceDate', Date.now()));
   if (sameDay(t, now)) return t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   const yesterday = new Date(now); yesterday.setDate(now.getDate() - 1);
   if (sameDay(t, yesterday)) return 'Yesterday';
@@ -593,7 +594,7 @@ function sameDay(a, b) {
  * @param {Date} d
  */
 function dayLabel(d) {
-  const now = new Date();
+  const now = new Date(get('referenceDate', Date.now()));
   const day = sameDay(d, now) ? 'Today' : d.toLocaleDateString(undefined, { weekday: 'long' });
   const time = d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   return `<b>${day}</b> ${time}`;
