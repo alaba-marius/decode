@@ -436,8 +436,8 @@
 .phone[data-ctx="home"] #home, .phone[data-ctx="app"] #home { opacity: 1; pointer-events: auto; transform: none; }
 .phone[data-ctx="app"] #home { transform: scale(0.94); transition-duration: 0.45s; }
 
-.widgets { position: absolute; top: 66px; left: 26px; right: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.widget { height: 160px; width: 100%; border-radius: 22px; padding: 14px 15px; text-align: left; display: flex; flex-direction: column; color: #fff; }
+.widgets { position: absolute; top: clamp(44px, 7vh, 66px); left: 26px; right: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.widget { height: clamp(130px, 18vh, 160px); width: 100%; border-radius: 22px; padding: 14px 15px; text-align: left; display: flex; flex-direction: column; color: #fff; }
 .w-weather { background: linear-gradient(180deg, #3d6fb6, #7aa6dc); }
 .w-weather .city { font-size: 15px; font-weight: 600; display: flex; gap: 4px; align-items: center; }
 .w-weather .deg { font-size: 44px; font-weight: 300; line-height: 1.05; }
@@ -451,14 +451,14 @@
 .w-cal .wev span { color: #8e8e93; }
 .w-label { display: block; font-size: 12px; text-align: center; margin-top: 4px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
 
-.grid { position: absolute; top: 268px; left: 16px; right: 16px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 22px; justify-items: center; }
+.grid { position: absolute; top: clamp(210px, 28vh, 270px); left: 16px; right: 16px; display: grid; grid-template-columns: repeat(4, 1fr); row-gap: 22px; justify-items: center; }
 .app-ico { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; transition: transform 0.15s; position: relative; }
 .app-ico:active { transform: scale(0.9); }
 
-.spot { position: absolute; bottom: 122px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; padding: 6px 13px; border-radius: 16px; background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); font-size: 13px; font-weight: 500; }
+.spot { position: absolute; bottom: clamp(115px, 15vh, 130px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 5px; padding: 6px 13px; border-radius: 16px; background: rgba(255, 255, 255, 0.2); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); font-size: 13px; font-weight: 500; }
 .spot svg { width: 13px; height: 13px; }
 
-.dock { position: absolute; bottom: 12px; left: 12px; right: 12px; height: 94px; border-radius: 34px; background: rgba(255, 255, 255, 0.22); backdrop-filter: blur(30px) saturate(150%); -webkit-backdrop-filter: blur(30px) saturate(150%); display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; justify-items: center; padding: 0 6px; }
+.dock { position: absolute; bottom: clamp(12px, 3vh, 20px); left: 12px; right: 12px; height: 94px; border-radius: 34px; background: rgba(255, 255, 255, 0.22); backdrop-filter: blur(30px) saturate(150%); -webkit-backdrop-filter: blur(30px) saturate(150%); display: grid; grid-template-columns: repeat(4, 1fr); align-items: center; justify-items: center; padding: 0 6px; }
 .dock .ico-label { display: none; }
 
 /* Apps container */
