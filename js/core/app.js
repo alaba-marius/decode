@@ -17,6 +17,7 @@ import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/sto
 import { settingsApp } from '../apps/settings.js';
 import { messagesApp, deliverMessage, startFlow, updateMessagesBadge } from '../apps/messages.js';
 import { clockApp } from '../apps/clock.js';
+import { notesApp } from '../apps/notes.js';
 import {
   renderLockNotifications,
   wireLockNotifications
@@ -839,7 +840,7 @@ function openTarget(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (getPhoneContext() !== 'home') return;
-  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp };
+  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp };
   const launcher = launchers[appName];
   if (!launcher) return;
   setForegroundApp(appName);
