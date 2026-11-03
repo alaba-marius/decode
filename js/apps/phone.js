@@ -5,7 +5,7 @@ import { $, q, qa, setHTML, setPhoneBadge, setPhoneContext, setInCall } from '..
 import { get, set } from '../core/storage.js';
 import { playClick } from '../core/audio.js';
 import { STORY } from '../data/story.js';
-import { setForegroundApp } from '../core/app.js';
+import { setForegroundApp, openApp } from '../core/app.js';
 
 const CALLS_KEY = 'phone-calls-v2'; // calls placed from the call screen (newest first)
 const TABS = ['favorites', 'recents', 'contacts', 'keypad', 'voicemail'];
@@ -308,7 +308,7 @@ function infoBtn() {
 function renderFavorites() {
   const rows = PH.favorites.map((f, i) => `
     <button class="phn-row tall" data-call="${i}" data-src="favorites">
-      ${avatar('phn-av', f.ini || iniOf(f.name), f.tone)}
+      ${f.avatar ? `<img class="phn-av" src="${esc(f.avatar)}" alt="">` : avatar('phn-av', f.ini || iniOf(f.name), f.tone)}
       <div class="phn-main">
         <div class="phn-top has-info"><b>${esc(f.name)}</b>${infoBtn()}</div>
         <div class="phn-sub">${esc(f.sub)}</div>
@@ -570,7 +570,7 @@ function renderInfo(contact, sourceTab) {
       </header>
       <div class="scroll">
         <div class="phn-info-body">
-          ${avatar('phn-info-avatar', ini, tone)}
+          ${contact.avatar ? `<img class="phn-info-avatar" src="${esc(contact.avatar)}" alt="">` : avatar('phn-info-avatar', ini, tone)}
           <div class="phn-info-name">${esc(contact.name)}</div>
           <div class="phn-info-actions">
             <button class="phn-info-action" data-info-msg>${MSG_ICON}<span>message</span></button>
@@ -599,14 +599,21 @@ function openInfo(contact, sourceTab) {
   wrap.innerHTML = renderInfo(contact, sourceTab);
   infoView = wrap.firstElementChild;
   apps.appendChild(infoView);
+  const ini = contact.ini || iniOf(contact.name);
+  const tone = contact.tone || 0;
   infoView.querySelector('[data-info-back]').addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation(); closeInfo();
   });
   infoView.querySelector('[data-info-edit]').addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation();
   });
+  const conv = STORY.apps?.sms?.find((c) => c.with === contact.name);
   infoView.querySelectorAll('[data-info-msg], [data-info-call], [data-info-video], [data-info-mail]').forEach((btn) => {
-    btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); });
+    btn.addEventListener('click', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      if (btn.matches('[data-info-msg]') && conv) { openApp('messages', conv.id); return; }
+      if (btn.matches('[data-info-call]')) { playClick(); openCall(contact.name, ini, tone, 'mobile'); return; }
+    });
   });
 }
 

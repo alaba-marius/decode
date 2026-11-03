@@ -385,10 +385,8 @@ export const STORY = {
     phone: {
       me: { name: 'Zhou Xinyu', ini: 'Z' },
       favorites: [
-        { name: 'lover', number: '+1 555-0101', ini: 'L', sub: 'mobile', tone: 0 },
-        { name: 'bff 4ever!!', number: '+1 555-0102', ini: 'B', sub: 'mobile', tone: 1 },
-        { name: 'managernim', number: '+1 555-0103', ini: 'M', sub: 'mobile', tone: 2 },
-        { name: 'DO NOT REPLY', number: '+1 555-0104', ini: 'D', sub: 'mobile', tone: 3 },
+        { name: 'lover', number: '+1 555-0101', ini: 'L', sub: 'mobile', tone: 0, avatar: 'assets/images/sohyun-iMesage.jpg' },
+        { name: 'bff 4ever!!', number: '+1 555-0102', ini: 'B', sub: 'mobile', tone: 1, avatar: 'assets/images/nien-iMessage.jpg' },
       ],
       // days = whole days before the reference date, at = 24h "HH:MM".
       // Day labels are computed from these (time / Yesterday / weekday / M/D/YY).
@@ -400,8 +398,8 @@ export const STORY = {
         { name: 'DO NOT REPLY', number: '+1 555-0104', sub: 'mobile', dir: 'out', days: 3, at: '18:02' },
       ],
       contacts: [
-        { name: 'lover', number: '+1 555-0101' },
-        { name: 'bff 4ever!!', number: '+1 555-0102' },
+        { name: 'lover', number: '+1 555-0101', avatar: 'assets/images/sohyun-iMesage.jpg' },
+        { name: 'bff 4ever!!', number: '+1 555-0102', avatar: 'assets/images/nien-iMessage.jpg' },
         { name: 'managernim', number: '+1 555-0103' },
         { name: 'DO NOT REPLY', number: '+1 555-0104' },
         { name: 'chaechae', number: '+1 555-0105' },
