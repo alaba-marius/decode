@@ -307,6 +307,15 @@ export function setMessagesBadge(count) {
   return true;
 }
 
+export function setPhoneBadge(count) {
+  const badge = $('phone-badge');
+  if (!badge) return false;
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  badge.textContent = n > 99 ? '99+' : String(n);
+  badge.hidden = n <= 0;
+  return true;
+}
+
 /**
  * Show navigation tip.
  * @param {string} msg

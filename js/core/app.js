@@ -18,6 +18,7 @@ import { settingsApp } from '../apps/settings.js';
 import { messagesApp, deliverMessage, startFlow, updateMessagesBadge } from '../apps/messages.js';
 import { clockApp } from '../apps/clock.js';
 import { notesApp } from '../apps/notes.js';
+import { phoneApp, updatePhoneBadge } from '../apps/phone.js';
 import {
   renderLockNotifications,
   wireLockNotifications
@@ -959,13 +960,15 @@ async function populateHomeScreen() {
       <button class="app-ico" data-app="${app.id}">
         ${getIconHtml(app.id)}
         ${app.id === 'messages' ? '<span class="badge" id="messages-badge" hidden>0</span>' : ''}
+        ${app.id === 'phone' ? '<span class="badge" id="phone-badge" hidden>0</span>' : ''}
         <span class="ico-label">${app.label}</span>
       </button>
     `).join('');
   }
 
-  // Render the initial Messages dock badge (re-run safe if the dock is rebuilt).
+  // Render the initial dock badges (re-run safe if the dock is rebuilt).
   updateMessagesBadge();
+  updatePhoneBadge();
 
   // Spotlight
   const spot = $('spot');
@@ -996,7 +999,7 @@ function openTarget(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (getPhoneContext() !== 'home') return;
-  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp };
+  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp };
   const launcher = launchers[appName];
   if (!launcher) return;
   setForegroundApp(appName);

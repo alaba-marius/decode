@@ -476,24 +476,32 @@ export const STORY = {
       ],
     },
     phone: {
+      me: { name: 'Me', ini: 'M' },
       favorites: [
-        { name: 'Contact A', number: '+1 555-0101', avatar: 'avatar1' },
-        { name: 'Contact B', number: '+1 555-0102', avatar: 'avatar2' },
-        { name: 'Contact C', number: '+1 555-0103', avatar: 'avatar3' },
-        { name: 'Contact D', number: '+1 555-0104', avatar: 'avatar4' },
+        { name: 'Contact A', number: '+1 555-0101', ini: 'A', sub: 'mobile', tone: 0 },
+        { name: 'Contact B', number: '+1 555-0102', ini: 'B', sub: 'mobile', tone: 1 },
+        { name: 'Contact C', number: '+1 555-0103', ini: 'C', sub: 'mobile', tone: 2 },
+        { name: 'Contact D', number: '+1 555-0104', ini: 'D', sub: 'mobile', tone: 3 },
       ],
+      // days = whole days before the reference date, at = 24h "HH:MM".
+      // Day labels are computed from these (time / Yesterday / weekday / M/D/YY).
       recents: [
-        { name: 'Contact A', number: '+1 555-0101', time: 'Today, 09:00', type: 'in', avatar: 'avatar1' },
-        { name: 'Contact B', number: '+1 555-0102', time: 'Yesterday, 14:20', type: 'out', avatar: 'avatar2' },
-        { name: 'Contact C', number: '+1 555-0103', time: 'Yesterday, 10:00', type: 'missed', avatar: 'avatar3' },
-        { name: 'Contact D', number: '+1 555-0104', time: 'Jan 14, 16:00', type: 'in', avatar: 'avatar4' },
-        { name: 'Unknown', number: '+1 555-0199', time: 'Jan 13, 11:30', type: 'missed', avatar: null },
+        { name: 'Contact A', number: '+1 555-0101', sub: 'canceled', dir: 'out', count: 3, days: 1, at: '21:37' },
+        { name: 'Contact B', number: '+1 555-0102', sub: 'mobile', dir: 'in', missed: true, days: 1, at: '11:39' },
+        { name: 'Contact C', number: '+1 555-0103', sub: 'mobile', dir: 'in', days: 1, at: '08:59' },
+        { name: 'Contact A', number: '+1 555-0101', sub: 'mobile \u00b7 47 min', dir: 'in', days: 2, at: '20:15' },
+        { name: 'Contact D', number: '+1 555-0104', sub: 'mobile', dir: 'out', days: 3, at: '18:02' },
+      ],
+      contacts: [
+        { name: 'Contact A', number: '+1 555-0101' },
+        { name: 'Contact B', number: '+1 555-0102' },
+        { name: 'Contact C', number: '+1 555-0103' },
+        { name: 'Contact D', number: '+1 555-0104' },
       ],
       voicemail: [
-        { name: 'Contact A', time: 'Today, 08:00', duration: '1:23', transcript: 'Hey, just checking in...', avatar: 'avatar1' },
-        { name: 'Contact B', time: 'Yesterday, 15:45', duration: '0:45', transcript: 'Call me back when you can.', avatar: 'avatar2' },
+        { name: 'Contact A', duration: '0:14', days: 120, at: '09:30', unread: true, transcription: 'Hi, just checking in. Call me back when you can.' },
+        { name: 'Contact B', duration: '0:09', days: 3, at: '17:20', transcription: 'Hi, just checking in. Call me back when you can.' },
       ],
-      keypad: '',
     },
   },
 };
