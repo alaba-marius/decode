@@ -354,7 +354,7 @@ function renderContacts() {
     <h1 class="large-title">Contacts</h1>
     <div class="search">${SEARCH}<span>Search</span></div>
     <div class="phn-me">
-      ${avatar('phn-av phn-av-lg', PH.me.ini, 0)}
+      <img class="phn-av phn-av-lg" src="assets/images/avatar-Xinyu.jpg" alt="Zhou Xinyu">
       <div><b>${esc(PH.me.name)}</b><div class="phn-sub">My Card</div></div>
     </div>
     <div class="phn-list">${rows}</div>`;

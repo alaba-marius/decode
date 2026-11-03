@@ -169,6 +169,7 @@
   letter-spacing: 0.3px;
 }
 .phn-av-lg { width: 58px; height: 58px; font-size: 22px; }
+img.phn-av { display: block; object-fit: cover; }
 
 /* ---------- Recents ---------- */
 
