@@ -6,37 +6,6 @@ const REF = get('referenceDate', Date.now());
 export const STORY = {
   // Day 1: Initial setup
   day1: {
-    messages: [
-      { from: 'Contact A', text: 'Welcome to your new phone!', time: '08:00', type: 'them' },
-      { from: 'Contact B', text: 'Let me know if you need help setting things up.', time: '08:05', type: 'them' },
-      { from: 'Me', text: 'Thanks! Getting used to it.', time: '08:10', type: 'me' },
-    ],
-    koneks: [
-      { room: 'Group Chat', lastMsg: 'Contact C: Anyone free for lunch?', time: '12:30', unread: 2 },
-      { room: 'Contact D', lastMsg: 'Sent a photo', time: '10:15', unread: 1 },
-    ],
-    momentos: [
-      { user: 'Contact A', story: true, posts: 3 },
-      { user: 'Contact B', story: false, posts: 1 },
-      { user: 'Contact C', story: true, posts: 2 },
-    ],
-    emails: [
-      { from: 'Service Provider', subject: 'Welcome to your new account', time: '07:30', read: false },
-      { from: 'App Store', subject: 'Your receipt', time: '08:00', read: true },
-    ],
-    calendar: [
-      { title: 'Team Meeting', time: '10:00', location: 'Conference Room A' },
-      { title: 'Doctor Appointment', time: '15:30', location: 'Medical Center' },
-    ],
-    notes: [
-      { title: 'Shopping List', content: 'Milk, Eggs, Bread, Fruits', date: '2024-01-15' },
-      { title: 'Project Ideas', content: '1. Redesign dashboard\n2. Add dark mode\n3. Improve performance', date: '2024-01-14' },
-    ],
-    photos: [
-      { album: 'Camera Roll', count: 24, cover: 'photo1' },
-      { album: 'Favorites', count: 8, cover: 'photo2' },
-      { album: 'Screenshots', count: 12, cover: 'photo3' },
-    ],
     // Lock screen - display notifications after language selection
     lockNotifs: [
       {
@@ -90,76 +59,14 @@ export const STORY = {
     ],
   },
 
-  // Day 2: More activity
-  day2: {
-    messages: [
-      { from: 'Contact A', text: 'How\'s the new phone working out?', time: '09:00', type: 'them' },
-      { from: 'Me', text: 'Great! The camera is impressive.', time: '09:05', type: 'me' },
-      { from: 'Contact B', text: 'Photo shared: "Sunset at the park"', time: '14:20', type: 'them', image: 'photo4' },
-      { from: 'Me', text: 'Beautiful shot!', time: '14:25', type: 'me' },
-    ],
-    koneks: [
-      { room: 'Group Chat', lastMsg: 'Contact A: Meeting moved to 11am', time: '08:45', unread: 1 },
-      { room: 'Contact D', lastMsg: 'You: Thanks for the recommendation!', time: '16:00', unread: 0 },
-    ],
-    momentos: [
-      { user: 'Contact A', story: true, posts: 2 },
-      { user: 'Contact C', story: true, posts: 1 },
-      { user: 'Contact D', story: false, posts: 3 },
-    ],
-    emails: [
-      { from: 'Newsletter', subject: 'Weekly Digest - Tech Updates', time: '06:00', read: false },
-      { from: 'Bank', subject: 'Transaction Alert', time: '11:30', read: false },
-    ],
-    calendar: [
-      { title: 'Project Review', time: '11:00', location: 'Meeting Room B' },
-      { title: 'Gym Session', time: '18:00', location: 'Fitness Center' },
-    ],
-    notes: [
-      { title: 'Meeting Notes', content: 'Q1 goals discussed. Action items assigned.', date: '2024-01-16' },
-    ],
-    photos: [
-      { album: 'Camera Roll', count: 27, cover: 'photo5' },
-      { album: 'Favorites', count: 9, cover: 'photo6' },
-    ],
-  },
-
-  // Day 3: Continued narrative
-  day3: {
-    messages: [
-      { from: 'Contact C', text: 'Did you see the update?', time: '10:00', type: 'them' },
-      { from: 'Me', text: 'Not yet. What changed?', time: '10:05', type: 'me' },
-      { from: 'Contact C', text: 'New features in the latest version.', time: '10:10', type: 'them' },
-    ],
-    koneks: [
-      { room: 'Group Chat', lastMsg: 'Contact B: Lunch at 1pm?', time: '12:00', unread: 3 },
-      { room: 'Contact A', lastMsg: 'Sent a voice message', time: '11:30', unread: 1 },
-    ],
-    momentos: [
-      { user: 'Contact B', story: true, posts: 2 },
-      { user: 'Contact D', story: true, posts: 1 },
-    ],
-    emails: [
-      { from: 'Subscription', subject: 'Your monthly invoice', time: '05:00', read: true },
-    ],
-    calendar: [
-      { title: 'Lunch with Contact B', time: '13:00', location: 'Downtown Cafe' },
-      { title: 'Video Call', time: '16:00', location: 'Online' },
-    ],
-    notes: [],
-    photos: [
-      { album: 'Camera Roll', count: 31, cover: 'photo7' },
-    ],
-  },
-
   // App data for each simulated app
   apps: {
     messages: {
       threads: [
-        { id: 1, name: 'Contact A', lastMsg: 'How\'s the new phone working out?', time: '09:00', unread: 0, avatar: 'avatar1' },
-        { id: 2, name: 'Contact B', lastMsg: 'Photo shared: "Sunset at the park"', time: '14:20', unread: 0, avatar: 'avatar2' },
-        { id: 3, name: 'Contact C', lastMsg: 'Did you see the update?', time: '10:00', unread: 1, avatar: 'avatar3' },
-        { id: 4, name: 'Contact D', lastMsg: 'Thanks for the recommendation!', time: '16:00', unread: 0, avatar: 'avatar4' },
+        { id: 1, name: 'lover', lastMsg: 'How\'s the new phone working out?', time: '09:00', unread: 0, avatar: 'avatar1' },
+        { id: 2, name: 'bff 4ever!!', lastMsg: 'Photo shared: "Sunset at the park"', time: '14:20', unread: 0, avatar: 'avatar2' },
+        { id: 3, name: 'managernim', lastMsg: 'Did you see the update?', time: '10:00', unread: 1, avatar: 'avatar3' },
+        { id: 4, name: 'DO NOT REPLY', lastMsg: 'Thanks for the recommendation!', time: '16:00', unread: 0, avatar: 'avatar4' },
         { id: 5, name: 'Service Provider', lastMsg: 'Welcome to your new account', time: '07:30', unread: 0, avatar: 'avatar5', isSMS: true },
       ],
     },
@@ -300,24 +207,24 @@ export const STORY = {
     ],
     koneks: {
       rooms: [
-        { id: 1, name: 'Group Chat', type: 'group', lastMsg: 'Contact B: Lunch at 1pm?', time: '12:00', unread: 3, avatar: 'group1' },
-        { id: 2, name: 'Contact A', type: 'dm', lastMsg: 'Sent a voice message', time: '11:30', unread: 1, avatar: 'avatar1' },
-        { id: 3, name: 'Contact D', type: 'dm', lastMsg: 'You: Thanks for the recommendation!', time: '16:00', unread: 0, avatar: 'avatar4' },
+        { id: 1, name: 'Group Chat', type: 'group', lastMsg: 'bff 4ever!!: Lunch at 1pm?', time: '12:00', unread: 3, avatar: 'group1' },
+        { id: 2, name: 'lover', type: 'dm', lastMsg: 'Sent a voice message', time: '11:30', unread: 1, avatar: 'avatar1' },
+        { id: 3, name: 'DO NOT REPLY', type: 'dm', lastMsg: 'You: Thanks for the recommendation!', time: '16:00', unread: 0, avatar: 'avatar4' },
         { id: 4, name: 'Work Channel', type: 'channel', lastMsg: 'Announcement: Policy update', time: '09:00', unread: 0, avatar: 'work1' },
       ],
     },
     momento: {
       feed: [
-        { id: 1, user: 'Contact A', avatar: 'avatar1', time: '2h', image: 'post1', likes: 42, caption: 'Morning coffee ☕', comments: 5 },
-        { id: 2, user: 'Contact B', avatar: 'avatar2', time: '4h', image: 'post2', likes: 28, caption: 'Weekend vibes', comments: 3 },
-        { id: 3, user: 'Contact C', avatar: 'avatar3', time: '6h', image: 'post3', likes: 56, caption: 'New project launched!', comments: 12 },
-        { id: 4, user: 'Contact D', avatar: 'avatar4', time: '8h', image: 'post4', likes: 19, caption: 'Sunset walk', comments: 2 },
+        { id: 1, user: 'lover', avatar: 'avatar1', time: '2h', image: 'post1', likes: 42, caption: 'Morning coffee ☕', comments: 5 },
+        { id: 2, user: 'bff 4ever!!', avatar: 'avatar2', time: '4h', image: 'post2', likes: 28, caption: 'Weekend vibes', comments: 3 },
+        { id: 3, user: 'managernim', avatar: 'avatar3', time: '6h', image: 'post3', likes: 56, caption: 'New project launched!', comments: 12 },
+        { id: 4, user: 'DO NOT REPLY', avatar: 'avatar4', time: '8h', image: 'post4', likes: 19, caption: 'Sunset walk', comments: 2 },
       ],
       stories: [
-        { user: 'Contact A', avatar: 'avatar1', hasStory: true, seen: false },
-        { user: 'Contact B', avatar: 'avatar2', hasStory: true, seen: false },
-        { user: 'Contact C', avatar: 'avatar3', hasStory: true, seen: true },
-        { user: 'Contact D', avatar: 'avatar4', hasStory: false, seen: false },
+        { user: 'lover', avatar: 'avatar1', hasStory: true, seen: false },
+        { user: 'bff 4ever!!', avatar: 'avatar2', hasStory: true, seen: false },
+        { user: 'managernim', avatar: 'avatar3', hasStory: true, seen: true },
+        { user: 'DO NOT REPLY', avatar: 'avatar4', hasStory: false, seen: false },
         { user: 'Your Story', avatar: 'avatar_me', hasStory: true, seen: false, isOwn: true },
       ],
     },
@@ -382,7 +289,7 @@ export const STORY = {
         { id: 2, title: 'Doctor Appointment', date: '2024-01-15', time: '15:30', endTime: '16:00', location: 'Medical Center', color: 'red' },
         { id: 3, title: 'Project Review', date: '2024-01-16', time: '11:00', endTime: '12:00', location: 'Meeting Room B', color: 'blue' },
         { id: 4, title: 'Gym Session', date: '2024-01-16', time: '18:00', endTime: '19:00', location: 'Fitness Center', color: 'green' },
-        { id: 5, title: 'Lunch with Contact B', date: '2024-01-17', time: '13:00', endTime: '14:00', location: 'Downtown Cafe', color: 'orange' },
+        { id: 5, title: 'Lunch with bff 4ever!!', date: '2024-01-17', time: '13:00', endTime: '14:00', location: 'Downtown Cafe', color: 'orange' },
         { id: 6, title: 'Video Call', date: '2024-01-17', time: '16:00', endTime: '17:00', location: 'Online', color: 'purple' },
       ],
     },
@@ -476,31 +383,32 @@ export const STORY = {
       ],
     },
     phone: {
-      me: { name: 'Me', ini: 'M' },
+      me: { name: 'Zhou Xinyu', ini: 'Z' },
       favorites: [
-        { name: 'Contact A', number: '+1 555-0101', ini: 'A', sub: 'mobile', tone: 0 },
-        { name: 'Contact B', number: '+1 555-0102', ini: 'B', sub: 'mobile', tone: 1 },
-        { name: 'Contact C', number: '+1 555-0103', ini: 'C', sub: 'mobile', tone: 2 },
-        { name: 'Contact D', number: '+1 555-0104', ini: 'D', sub: 'mobile', tone: 3 },
+        { name: 'lover', number: '+1 555-0101', ini: 'L', sub: 'mobile', tone: 0 },
+        { name: 'bff 4ever!!', number: '+1 555-0102', ini: 'B', sub: 'mobile', tone: 1 },
+        { name: 'managernim', number: '+1 555-0103', ini: 'M', sub: 'mobile', tone: 2 },
+        { name: 'DO NOT REPLY', number: '+1 555-0104', ini: 'D', sub: 'mobile', tone: 3 },
       ],
       // days = whole days before the reference date, at = 24h "HH:MM".
       // Day labels are computed from these (time / Yesterday / weekday / M/D/YY).
       recents: [
-        { name: 'Contact A', number: '+1 555-0101', sub: 'canceled', dir: 'out', count: 3, days: 1, at: '21:37' },
-        { name: 'Contact B', number: '+1 555-0102', sub: 'mobile', dir: 'in', missed: true, days: 1, at: '11:39' },
-        { name: 'Contact C', number: '+1 555-0103', sub: 'mobile', dir: 'in', days: 1, at: '08:59' },
-        { name: 'Contact A', number: '+1 555-0101', sub: 'mobile \u00b7 47 min', dir: 'in', days: 2, at: '20:15' },
-        { name: 'Contact D', number: '+1 555-0104', sub: 'mobile', dir: 'out', days: 3, at: '18:02' },
+        { name: 'lover', number: '+1 555-0101', sub: 'canceled', dir: 'out', count: 3, days: 1, at: '21:37' },
+        { name: 'bff 4ever!!', number: '+1 555-0102', sub: 'mobile', dir: 'in', missed: true, days: 1, at: '11:39' },
+        { name: 'managernim', number: '+1 555-0103', sub: 'mobile', dir: 'in', days: 1, at: '08:59' },
+        { name: 'lover', number: '+1 555-0101', sub: 'mobile \u00b7 47 min', dir: 'in', days: 2, at: '20:15' },
+        { name: 'DO NOT REPLY', number: '+1 555-0104', sub: 'mobile', dir: 'out', days: 3, at: '18:02' },
       ],
       contacts: [
-        { name: 'Contact A', number: '+1 555-0101' },
-        { name: 'Contact B', number: '+1 555-0102' },
-        { name: 'Contact C', number: '+1 555-0103' },
-        { name: 'Contact D', number: '+1 555-0104' },
+        { name: 'lover', number: '+1 555-0101' },
+        { name: 'bff 4ever!!', number: '+1 555-0102' },
+        { name: 'managernim', number: '+1 555-0103' },
+        { name: 'DO NOT REPLY', number: '+1 555-0104' },
+        { name: 'chaechae', number: '+1 555-0105' },
       ],
       voicemail: [
-        { name: 'Contact A', duration: '0:14', days: 120, at: '09:30', unread: true, transcription: 'Hi, just checking in. Call me back when you can.' },
-        { name: 'Contact B', duration: '0:09', days: 3, at: '17:20', transcription: 'Hi, just checking in. Call me back when you can.' },
+        { name: 'lover', duration: '0:14', days: 120, at: '09:30', unread: true, transcription: 'Hi, just checking in. Call me back when you can.' },
+        { name: 'bff 4ever!!', duration: '0:09', days: 3, at: '17:20', transcription: 'Hi, just checking in. Call me back when you can.' },
       ],
     },
   },

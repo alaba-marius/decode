@@ -1051,12 +1051,6 @@ function openCamera() {
   showToast('Camera is disabled', 3000);
 }
 
-/**
- * Get current story data for the active day.
- */
-export function getStoryData() {
-  return getCurrentDayData();
-}
 
 /**
  * Advance to next story day (1‑3).
