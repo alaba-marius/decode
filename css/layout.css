@@ -709,3 +709,14 @@ svg { display: block; }
 @media (prefers-reduced-motion: reduce) {
   .lock-bottom .swipe-hint { animation: none !important; opacity: 0.8; }
 }
+
+/* Cracked screen overlay: sits above every screen, never blocks taps.
+   Hide it later (story "phone fixed" moment) with: .phone[data-cracked="0"] #crack { display: none; } */
+#crack {
+  position: absolute;
+  inset: 0;
+  z-index: 1000;
+  pointer-events: none;
+}
+#crack svg { display: block; width: 100%; height: 100%; }
+.phone[data-cracked="0"] #crack { display: none; }
