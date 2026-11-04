@@ -623,3 +623,29 @@ img.phn-info-avatar { display: block; width: 100px; height: 100px; object-fit: c
   margin-top: 2px;
   margin-bottom: 0;
 }
+/* ---------- Call screen on portrait phones: keep End Call + controls on screen ----------
+   Same idea as the lock screen: anchor the bottom items to the BOTTOM of the
+   visible area instead of fixed offsets from the 852px design. min() keeps the
+   exact desktop values (grid top 472px, End Call top 716px) whenever the screen
+   is tall enough, and only moves them up on shorter screens (Safari toolbars).
+   Only applies at max-width 520px; desktop/tablet is untouched. */
+@media (max-width: 520px) {
+  .phn-end { top: min(716px, calc(100% - 118px)); }
+  .phn-call-grid { top: min(472px, calc(100% - 362px)); }
+}
+/* Short screens (e.g. iPhone SE with toolbars): pull the header up a bit */
+@media (max-width: 520px) and (max-height: 640px) {
+  .phn-call-av { top: 28px; }
+  .phn-call-name { top: 120px; }
+  .phn-call-sub { top: 160px; }
+  .phn-call-grid { row-gap: 12px; top: min(472px, calc(100% - 356px)); }
+}
+/* Very short screens: slightly smaller avatar and circles so nothing overlaps */
+@media (max-width: 520px) and (max-height: 560px) {
+  .phn-call-av { top: 20px; width: 64px; height: 64px; margin-left: -32px; font-size: 26px; }
+  .phn-call-name { top: 92px; font-size: 26px; line-height: 30px; }
+  .phn-call-sub { top: 126px; }
+  .phn-call-grid { grid-template-columns: repeat(3, 64px); row-gap: 8px; top: min(472px, calc(100% - 316px)); }
+  .phn-cb span { width: 64px; height: 64px; }
+  .phn-end { width: 64px; height: 64px; margin-left: -32px; top: min(716px, calc(100% - 94px)); }
+}
