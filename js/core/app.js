@@ -15,7 +15,7 @@ import {
 } from './render.js';
 import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/story.js';
 import { settingsApp } from '../apps/settings.js';
-import { messagesApp, deliverMessage, startFlow, updateMessagesBadge } from '../apps/messages.js';
+import { messagesApp, deliverMessage, startFlow, updateMessagesBadge, markStoryUnlocked, restoreProgress } from '../apps/messages.js';
 import { clockApp } from '../apps/clock.js';
 import { notesApp } from '../apps/notes.js';
 import { phoneApp, updatePhoneBadge } from '../apps/phone.js';
@@ -158,6 +158,13 @@ export function init() {
       wireLockNotifications(showPasscode, (open) => { pendingOpen = open; });
     }
   }, 0);
+
+  // Refresh after the first unlock: restore the saved story and go straight to home.
+  if (restoreProgress()) {
+    flowStarted = true;
+    startFlow('unknown-number', 'start', FLOW_START_DELAY_MS); // no-op if that node already started
+    goHome().then(() => updateMessagesBadge());
+  }
 }
 
 /**
@@ -743,6 +750,7 @@ export async function unlock() {
   if (!refDate) {
     set('referenceDate', Date.now());
   }
+  markStoryUnlocked(); // a refresh from now on keeps the story progress and skips the lock screen
 
   // Handle notification tap target
   if (pendingOpen) {
