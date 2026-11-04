@@ -262,25 +262,37 @@ export const STORY = {
       currentMode: 0,
     },
     weather: {
-      current: { city: 'San Francisco', temp: 62, condition: 'Partly Cloudy', high: 65, low: 54, humidity: 68, wind: 12, uv: 4 },
+      // Fixed forecast for the Weather app and the home-screen widget (Seoul, Celsius).
+      // Only the clock-driven parts (hour labels, day/night, sunrise/sunset, UV at night,
+      // day names) change in js/apps/weather.js. lat/lon/utcOffset are used for sunrise and sunset.
+      city: 'Seoul',
+      lat: 37.5665,
+      lon: 126.978,
+      utcOffset: 9,
+      now: { temp: 18, high: 21, low: 12 },
+      windGusts: 4, // m/s
+      uv: { value: 3, label: 'Moderate' },
+      // 6 hourly slots: "now" and the next 5 hours (icon: sun, partly or cloud)
       hourly: [
-        { time: 'Now', temp: 62, icon: 'cloud.sun' },
-        { time: '1 PM', temp: 63, icon: 'cloud.sun' },
-        { time: '2 PM', temp: 64, icon: 'sun.max' },
-        { time: '3 PM', temp: 65, icon: 'sun.max' },
-        { time: '4 PM', temp: 64, icon: 'sun.max' },
-        { time: '5 PM', temp: 62, icon: 'cloud.sun' },
-        { time: '6 PM', temp: 60, icon: 'cloud' },
-        { time: '7 PM', temp: 58, icon: 'cloud.moon' },
+        { temp: 18, icon: 'sun' },
+        { temp: 16, icon: 'partly' },
+        { temp: 18, icon: 'sun' },
+        { temp: 19, icon: 'sun' },
+        { temp: 19, icon: 'sun' },
+        { temp: 20, icon: 'sun' },
       ],
+      // 10-day list: low, high, icon, and where the colored bar starts/ends (0 to 1)
       daily: [
-        { day: 'Today', high: 65, low: 54, icon: 'cloud.sun', precip: 10 },
-        { day: 'Tue', high: 63, low: 52, icon: 'cloud.rain', precip: 60 },
-        { day: 'Wed', high: 61, low: 50, icon: 'cloud.sun', precip: 20 },
-        { day: 'Thu', high: 64, low: 53, icon: 'sun.max', precip: 0 },
-        { day: 'Fri', high: 66, low: 55, icon: 'cloud.sun', precip: 10 },
-        { day: 'Sat', high: 68, low: 56, icon: 'sun.max', precip: 0 },
-        { day: 'Sun', high: 67, low: 55, icon: 'cloud', precip: 30 },
+        { low: 12, high: 21, icon: 'sun', from: 0.338, to: 0.928 },
+        { low: 11, high: 20, icon: 'partly', from: 0.266, to: 0.863 },
+        { low: 10, high: 18, icon: 'cloud', from: 0.201, to: 0.727 },
+        { low: 9, high: 19, icon: 'sun', from: 0.129, to: 0.799 },
+        { low: 10, high: 20, icon: 'sun', from: 0.201, to: 0.863 },
+        { low: 11, high: 19, icon: 'partly', from: 0.266, to: 0.799 },
+        { low: 8, high: 15, icon: 'cloud', from: 0.065, to: 0.525 },
+        { low: 7, high: 16, icon: 'sun', from: 0, to: 0.597 },
+        { low: 8, high: 17, icon: 'sun', from: 0.065, to: 0.662 },
+        { low: 9, high: 18, icon: 'partly', from: 0.129, to: 0.727 },
       ],
     },
     calendar: {
