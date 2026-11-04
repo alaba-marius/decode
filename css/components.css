@@ -438,11 +438,14 @@
 
 .widgets { position: absolute; top: clamp(44px, 7vh, 66px); left: 26px; right: 26px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
 .widget { height: clamp(130px, 18vh, 160px); width: 100%; border-radius: 22px; padding: 14px 15px; text-align: left; display: flex; flex-direction: column; color: #fff; }
-.w-weather { background: linear-gradient(180deg, #3d6fb6, #7aa6dc); }
+.w-weather { background: linear-gradient(180deg, #3174d3, #7fb8f2); padding-top: 12px; padding-bottom: 12px; }
+.w-weather.night { background: linear-gradient(180deg, #0d1433, #34467d); }
 .w-weather .city { font-size: 15px; font-weight: 600; display: flex; gap: 4px; align-items: center; }
+.w-weather .city svg { width: 11px; height: 11px; }
 .w-weather .deg { font-size: 44px; font-weight: 300; line-height: 1.05; }
-.w-weather .cond { margin-top: auto; font-size: 13px; font-weight: 600; }
-.w-weather .hl { font-size: 13px; opacity: 0.85; }
+.w-weather .cond { margin-top: auto; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.w-weather .wx-wico { width: 16px; height: 16px; flex: none; }
+.w-weather .hl { display: block; text-align: left; font-size: 13px; opacity: 0.85; }
 .w-cal { background: #fff; color: #000; }
 .w-cal .wd { color: #ff3b30; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
 .w-cal .dn { font-size: 34px; font-weight: 400; line-height: 1; }
