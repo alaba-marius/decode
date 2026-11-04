@@ -65,6 +65,7 @@ function sameDay(a, b) {
 /** Timestamp from {days, at:'HH:MM'} relative to the reference date. */
 function stampOf(item) {
   if (item.ts) return item.ts;
+  if (item.hrs != null) return nowDate().getTime() - item.hrs * 36e5;
   const d = nowDate();
   d.setDate(d.getDate() - (item.days || 0));
   const [h, m] = (item.at || '00:00').split(':').map(Number);

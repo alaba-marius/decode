@@ -388,14 +388,16 @@ export const STORY = {
         { name: 'lover', number: '+1 555-0101', ini: 'L', sub: 'mobile', tone: 0, avatar: 'assets/images/sohyun-iMesage.jpg' },
         { name: 'bff 4ever!!', number: '+1 555-0102', ini: 'B', sub: 'mobile', tone: 1, avatar: 'assets/images/nien-iMessage.jpg' },
       ],
-      // days = whole days before the reference date, at = 24h "HH:MM".
-      // Day labels are computed from these (time / Yesterday / weekday / M/D/YY).
+      // hrs = hours before the reference date (shown as a clock time / Yesterday / weekday / M/D/YY).
+      // List order is the display order.
       recents: [
-        { name: 'lover', number: '+1 555-0101', sub: 'canceled', dir: 'out', count: 3, days: 1, at: '21:37' },
-        { name: 'bff 4ever!!', number: '+1 555-0102', sub: 'mobile', dir: 'in', missed: true, days: 1, at: '11:39' },
-        { name: 'managernim', number: '+1 555-0103', sub: 'mobile', dir: 'in', days: 1, at: '08:59' },
-        { name: 'lover', number: '+1 555-0101', sub: 'mobile \u00b7 47 min', dir: 'in', days: 2, at: '20:15' },
-        { name: 'DO NOT REPLY', number: '+1 555-0104', sub: 'mobile', dir: 'out', days: 3, at: '18:02' },
+        { name: 'DO NOT REPLY', number: '+1 555-0104', sub: 'mobile', dir: 'in', missed: true, hrs: 5 },
+        { name: 'lover', number: '+1 555-0101', sub: 'canceled', dir: 'out', count: 3, hrs: 24 },
+        { name: 'bff 4ever!!', number: '+1 555-0102', sub: 'mobile', dir: 'in', missed: true, hrs: 14 },
+        { name: 'managernim', number: '+1 555-0103', sub: 'mobile', dir: 'in', missed: true, hrs: 7 },
+        { name: 'lover', number: '+1 555-0101', sub: 'mobile \u00b7 47 min', dir: 'in', hrs: 48 },
+        { name: 'DO NOT REPLY', number: '+1 555-0104', sub: 'mobile', dir: 'in', missed: true, hrs: 72 },
+        { name: 'bff 4ever!!', number: '+1 555-0102', sub: 'mobile', dir: 'in', missed: true, hrs: 96 },
       ],
       contacts: [
         { name: 'lover', number: '+1 555-0101', avatar: 'assets/images/sohyun-iMesage.jpg' },
