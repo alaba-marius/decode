@@ -2,7 +2,7 @@
 // Messages app — conversation list and thread view (Step 4a: list view + launcher)
 
 import { $, q, qa, setHTML, show, hide, addClass, removeClass, setPhoneContext, getPhoneContext, showBanner, setMessagesBadge } from '../core/render.js';
-import { get } from '../core/storage.js';
+import { get, set } from '../core/storage.js';
 import { renderLockNotifications, setConversationDynamic, buildAppIcon, clearLockNotification } from '../core/lock-notifications.js';
 import { STORY } from '../data/story.js';
 import { openApp, getForegroundApp } from '../core/app.js';
@@ -19,6 +19,7 @@ const SMS_CONVERSATIONS = STORY.apps?.sms || [];
 export function updateMessagesBadge() {
   const total = SMS_CONVERSATIONS.reduce((sum, c) => sum + (c.unread || 0), 0);
   setMessagesBadge(total);
+  persist(); // unread counts change whenever the badge is refreshed: keep them saved
 }
 
 // Register Messages as a notification source app so banner taps open the
@@ -108,6 +109,94 @@ const onceDelivered = new Set();
 // already started on a given thread — prevents duplicates when the real
 // passcode triggers startFlow and a test also calls it manually).
 const startedNodes = new Set();
+
+/* ---------- Story progress persistence (survives a browser refresh) ----------
+   Saved to localStorage (drb:storyProgress-v1) so a refresh keeps the story where
+   the player left it. Restart Story clears every drb:* key, which also resets this. */
+const PROGRESS_KEY = 'storyProgress-v1';
+const touchedConvs = new Set();
+let progressReady = false; // saving starts only after restoreProgress() has run once at boot
+
+/** Snapshot of one conversation as if any unfinished step were already settled. */
+function snapshotConv(c) {
+  let messages = c.messages;
+  // A chip turn that is still typing: leave out its Me bubbles (the choices come back).
+  if (c.turn && c.turn.sent && c.turn.sent.length) {
+    messages = messages.filter((m) => !c.turn.sent.includes(m));
+  }
+  let node = c.node;
+  let delivered = c.flowRepliesDelivered || 0;
+  if (c.pendingAdvance) { node = c.pendingAdvance.next; delivered = 0; } // turn done, next node pending
+  else if (c.replyWaiting && delivered > 0) delivered -= 1;               // reply still "typing"
+  return {
+    messages: messages.map((m) => ({ from: m.from, text: m.text, t: new Date(m.t).getTime() })),
+    node,
+    delivered,
+    unread: c.unread || 0,
+  };
+}
+
+/** Save story progress. Pass the conversation that just changed (if any). */
+function persist(c) {
+  if (!progressReady) return;
+  if (c) touchedConvs.add(c.id);
+  const prev = get(PROGRESS_KEY, {}) || {};
+  const convs = {};
+  SMS_CONVERSATIONS.forEach((cv) => {
+    if (touchedConvs.has(cv.id)) convs[cv.id] = snapshotConv(cv);
+    else if (prev.convs && prev.convs[cv.id]) convs[cv.id] = prev.convs[cv.id];
+  });
+  set(PROGRESS_KEY, {
+    unlocked: !!prev.unlocked,
+    started: [...startedNodes],
+    once: [...onceDelivered],
+    unread: Object.fromEntries(SMS_CONVERSATIONS.map((cv) => [cv.id, cv.unread || 0])),
+    convs,
+  });
+}
+
+/** Called once when the player unlocks the phone for the first time. */
+export function markStoryUnlocked() {
+  const prev = get(PROGRESS_KEY, {}) || {};
+  set(PROGRESS_KEY, { ...prev, unlocked: true, started: prev.started || [], once: prev.once || [], convs: prev.convs || {} });
+}
+
+/**
+ * Restore saved story progress. Returns true if the player had already unlocked
+ * (so the caller can skip the lock screen). Replies that were still "typing" when
+ * the page was refreshed are delivered right away, without the typing animation.
+ */
+export function restoreProgress() {
+  progressReady = true;
+  const saved = get(PROGRESS_KEY, null);
+  if (!saved || !saved.unlocked) return false;
+  (saved.started || []).forEach((k) => startedNodes.add(k));
+  (saved.once || []).forEach((k) => onceDelivered.add(k));
+  SMS_CONVERSATIONS.forEach((c) => {
+    if (saved.unread && saved.unread[c.id] != null) c.unread = saved.unread[c.id];
+    const sc = saved.convs && saved.convs[c.id];
+    if (!sc) return;
+    touchedConvs.add(c.id);
+    c.messages = sc.messages.map((m) => ({ from: m.from, text: m.text, t: new Date(m.t) }));
+    c.node = sc.node;
+    c.flowRepliesDelivered = sc.delivered || 0;
+    c.unread = saved.unread && saved.unread[c.id] != null ? saved.unread[c.id] : (sc.unread || 0);
+    c.busy = false;
+    c.turn = null;
+    c.replyWaiting = false;
+    // Finish any replies of the current node that had not landed yet.
+    const node = c.flow && c.node ? c.flow[c.node] : null;
+    const replies = node ? node.replies || [] : [];
+    while (node && c.flowRepliesDelivered < replies.length) {
+      c.messages.push({ from: c.with, text: replies[c.flowRepliesDelivered], t: new Date() });
+      c.unread += 1;
+      c.flowRepliesDelivered += 1;
+    }
+    setConversationDynamic(c.id);
+  });
+  persist();
+  return true;
+}
 
 function threadEl(id) {
   return document.querySelector(`#apps .view.thread[data-conv="${id}"]`);
@@ -230,6 +319,7 @@ async function runNodeReplies(c, onDone) {
     // Open-thread path — exactly as today.
     c.replyWaiting = false;
     c.messages.push({ from: c.with, text: reply, t: new Date() });
+    persist(c);
     syncListRow(c);
     setConversationDynamic(c.id);
     syncThreadView(c);
@@ -247,6 +337,7 @@ async function runNodeReplies(c, onDone) {
     // deliverMessage. The chain continues in the background — remaining replies
     // are delivered at their own delivery moment, each decided independently.
     c.messages.push({ from: c.with, text: reply, t: new Date() });
+    persist(c);
     c.replyWaiting = false; // no stale indicator after a closed-thread reply
     messageLandedWhileClosed(c, reply, new Date());
   }
@@ -378,6 +469,7 @@ async function runTurn(c) {
     const msg = { from: 'Me', text, t: new Date() };
     c.messages.push(msg);
     c.turn.sent.push(msg);
+    persist(c);
     syncListRow(c);
     setConversationDynamic(c.id);
     if (inactive()) { cancelled = true; break; }
@@ -410,11 +502,15 @@ async function runTurn(c) {
   // the 3200ms gap, the node advance and the replies run in the background
   // even if the user leaves. Replies take the open or closed path per delivery.
   c.turn = null;
+  c.pendingAdvance = { next: opt.next || null };
+  persist(c);
   await sleep(3200);
   if (token !== c.turnToken) return;
 
   c.node = opt.next || (c.queue || []).shift() || null;
   c.flowRepliesDelivered = 0;
+  c.pendingAdvance = null;
+  persist(c);
   syncThreadView(c);
   runNodeReplies(c, () => {
     c.busy = false;
@@ -442,6 +538,7 @@ function cancelTurn(c) {
   });
   c.turn = null;
   c.busy = false;
+  persist(c);
   // c.node and c.flowRepliesDelivered are unchanged: the choice node is still
   // current and its replies were already delivered, so the choice block may
   // show again. No unread change.
@@ -1053,6 +1150,7 @@ export function deliverMessage(threadId, message, opts = {}) {
   if (!c) return;
   const msgTime = new Date();
   c.messages.push({ from: c.with, text: message, t: msgTime });
+  persist(c);
 
   const threadWasOpen = !!threadEl(threadId);
 
@@ -1084,6 +1182,7 @@ export function startFlow(threadId, nodeId, delayMs) {
     startedNodes.add(fnKey);
     c.node = nodeId;
     c.flowRepliesDelivered = 0;
+    persist(c);
     const lt = liveThread(c);
     const open = !!lt; // thread must be the live foreground view
     const scrollEl = open ? lt.scrollEl : null;
@@ -1096,6 +1195,7 @@ export function startFlow(threadId, nodeId, delayMs) {
         c.unread = (c.unread || 0) + 1;
       });
       c.flowRepliesDelivered = replies.length; // mark delivered so chips show on open
+      persist(c);
       syncListRow(c);
       updateMessagesBadge();
 
