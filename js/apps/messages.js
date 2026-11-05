@@ -8,6 +8,7 @@ import { STORY } from '../data/story.js';
 import { openApp, getForegroundApp } from '../core/app.js';
 import { registerNotificationApp, showNotificationBanner } from '../core/notification-banner.js';
 import { playClick, playSend, playRecv, playNotif, isAvailable } from '../core/audio.js';
+import { callFromMessages } from './phone.js';
 
 // Get SMS conversations from STORY.apps.sms
 const SMS_CONVERSATIONS = STORY.apps?.sms || [];
@@ -1044,12 +1045,12 @@ function wireThreadView(threadView, c) {
     });
   }
 
-  // Call button -> call stub
+  // Call button: the phone icon (non-contact SMS thread) calls the number; the video icon stays a stub
   const callBtn = threadView.querySelector('[data-call]');
   if (callBtn) {
     callBtn.addEventListener('click', () => {
       playClick();
-      startCall(c.with);
+      if (c.sms) startCall(c.with);
     });
   }
 
@@ -1111,7 +1112,7 @@ function wireThreadView(threadView, c) {
 /**
  * Stubs — out of scope for this pass (wired in later steps).
  */
-function startCall() { /* call screen — not implemented */ }
+function startCall(number) { callFromMessages(number); }
 function openContact() { /* contact view — not implemented */ }
 function goTo() { /* link target — not implemented */ }
 function openPhoto() { /* photo viewer — not implemented */ }
