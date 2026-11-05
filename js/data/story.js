@@ -79,7 +79,7 @@ export const STORY = {
         sms: true,
         hint: { text: '0525', afterFails: 1, delayMs: 2000 },
         messages: [
-          { from: '+63 999 999 9999', text: 'Unlock it.', t: new Date(REF - 172800000) },
+          { from: '+63 999 999 9999', text: 'Unlock it.', t: new Date(REF - 360000) }, // same day as "Faster.", 1 min earlier
           { from: '+63 999 999 9999', text: 'Faster.', t: new Date(REF - 300000) },
         ],
         unread: 0,
