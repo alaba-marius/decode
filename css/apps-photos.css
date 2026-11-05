@@ -1,0 +1,112 @@
+/* ============================================================
+   Photos App Styles (prefix: pho-)
+   ============================================================ */
+
+/* Tab panes: only the active tab is shown */
+.pho-pane { position: absolute; inset: 0; display: none; flex-direction: column; background: var(--bg); }
+.pho-pane.on { display: flex; }
+.pho-pane .scroll { flex: 1; }
+
+/* Library header: count line under the large title */
+.pho-count {
+  margin: 0 0 12px;
+  padding: 0 16px;
+  font-size: 15px;
+  color: var(--label2);
+}
+.pho-select { color: var(--tint); font-size: 17px; padding: 0 8px; height: 44px; }
+
+/* Library grid: 3 columns of square photos with thin gaps */
+.pho-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.pho-cell {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: var(--fill);
+  overflow: hidden;
+}
+.pho-cell::before { content: ""; display: block; padding-top: 100%; }
+.pho-cell img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pho-cell:active { opacity: 0.75; }
+
+/* Tab bar (same look as the other apps) */
+.pho-tabbar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 84px;
+  z-index: 7;
+  background: var(--bar);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  backdrop-filter: blur(20px) saturate(180%);
+  display: flex;
+  justify-content: space-around;
+  align-items: center;
+  border-top: 0.5px solid var(--sep);
+}
+.pho-tab {
+  width: 70px;
+  height: 77px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: none;
+  background: none;
+  outline: none;
+}
+.pho-tab svg { width: 27px; height: 27px; margin-bottom: 4px; }
+.pho-tab span { font-size: 10px; font-weight: 500; }
+.pho-tab:not(.on) svg, .pho-tab:not(.on) span { color: var(--label2); }
+.pho-tab.on svg, .pho-tab.on span { color: var(--tint); }
+.pho-tab:active { opacity: 0.7; }
+
+/* Photo viewer */
+.pho-viewer .nav.solid { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; border-bottom-color: transparent; }
+.pho-viewer .nav-t { font-size: 14px; }
+.pho-viewer .back { color: var(--label); }
+.pho-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 95px 0 96px;
+}
+.pho-stage img { display: block; width: 100%; height: 100%; object-fit: contain; }
+
+/* Viewer toolbar: share, heart, info, trash in 4 equal columns, all on one line */
+.pho-vbar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 96px;
+  padding-bottom: 26px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  background: var(--bg);
+}
+.pho-vbtn {
+  flex: 1;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: var(--label);
+  background: none;
+  border: 0;
+}
+.pho-vbtn svg { width: 25px; height: 25px; display: block; }
+.pho-vbtn:active { opacity: 0.6; }
+.pho-heart.on { color: var(--red); }
+.pho-heart.on svg path { fill: currentColor; }
