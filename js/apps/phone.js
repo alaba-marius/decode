@@ -767,3 +767,12 @@ export function phoneApp() {
   setPhoneContext('app');
   setForegroundApp('phone');
 }
+
+/**
+ * Start a call from another app (the Messages thread call button): opens the Phone app and shows
+ * the dialing screen, the same as dialing the number on the keypad.
+ */
+export function callFromMessages(number) {
+  phoneApp();
+  openCall(number, '#', 0, 'calling…', 'dialed');
+}

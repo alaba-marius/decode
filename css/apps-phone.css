@@ -649,3 +649,63 @@ img.phn-info-avatar { display: block; width: 100px; height: 100px; object-fit: c
   .phn-cb span { width: 64px; height: 64px; }
   .phn-end { width: 64px; height: 64px; margin-left: -32px; top: min(716px, calc(100% - 94px)); }
 }
+
+/* ---------- Keypad: fixed, never scrolls; shrinks to fit short phone screens ----------
+   The keypad pane has no scrolling. On tall screens (and the desktop phone frame) it keeps its
+   normal size. On shorter visible areas (e.g. iPhone Safari with toolbars) the keys, spacing and
+   dial display shrink in steps so the Call button always stays above the tab bar. */
+.phn-pane[data-tab="keypad"] .scroll { overflow: hidden; overscroll-behavior: none; }
+
+@media (max-width: 520px) and (max-height: 749px) {
+  .phn-pane[data-tab="keypad"] .scroll { padding-top: 62px; padding-bottom: 0; }
+  .phn-dial { height: 56px; }
+  .phn-keys { grid-template-columns: repeat(3, 72px); column-gap: 24px; row-gap: 12px; }
+  .phn-key { width: 72px; height: 72px; }
+  .phn-key b, .phn-key.sym b { font-size: 32px; line-height: 32px; }
+  .phn-key.star b { font-size: 40px; line-height: 32px; padding-top: 12px; }
+  .phn-callbtn { width: 70px; height: 70px; }
+  .phn-callbtn svg { width: 30px; height: 30px; }
+  .phn-delete { width: 72px; height: 70px; }
+  .phn-delete svg { width: 28px; height: 21px; }
+}
+@media (max-width: 520px) and (max-height: 639px) {
+  .phn-pane[data-tab="keypad"] .scroll { padding-top: 54px; }
+  .phn-dial { height: 46px; }
+  .phn-keys { grid-template-columns: repeat(3, 64px); column-gap: 22px; row-gap: 10px; }
+  .phn-key { width: 64px; height: 64px; }
+  .phn-key b, .phn-key.sym b { font-size: 29px; line-height: 29px; }
+  .phn-key.star b { font-size: 36px; line-height: 29px; padding-top: 11px; }
+  .phn-key small { font-size: 9px; line-height: 10px; letter-spacing: 1.6px; }
+  .phn-callbtn { width: 62px; height: 62px; }
+  .phn-callbtn svg { width: 27px; height: 27px; }
+  .phn-delete { width: 64px; height: 62px; }
+  .phn-delete svg { width: 25px; height: 19px; }
+}
+@media (max-width: 520px) and (max-height: 559px) {
+  .phn-pane[data-tab="keypad"] .scroll { padding-top: 48px; }
+  .phn-dial { height: 38px; }
+  .phn-dial-display { font-size: 30px; line-height: 32px; }
+  .phn-keys { grid-template-columns: repeat(3, 56px); column-gap: 20px; row-gap: 8px; }
+  .phn-key { width: 56px; height: 56px; }
+  .phn-key b, .phn-key.sym b { font-size: 25px; line-height: 25px; }
+  .phn-key.star b { font-size: 31px; line-height: 25px; padding-top: 9px; }
+  .phn-key small { font-size: 8px; line-height: 9px; letter-spacing: 1.4px; }
+  .phn-callbtn { width: 54px; height: 54px; }
+  .phn-callbtn svg { width: 24px; height: 24px; }
+  .phn-delete { width: 56px; height: 54px; }
+  .phn-delete svg { width: 22px; height: 17px; }
+}
+@media (max-width: 520px) and (max-height: 499px) {
+  .phn-pane[data-tab="keypad"] .scroll { padding-top: 44px; }
+  .phn-dial { height: 32px; }
+  .phn-dial-display { font-size: 26px; line-height: 28px; }
+  .phn-keys { grid-template-columns: repeat(3, 50px); column-gap: 18px; row-gap: 7px; }
+  .phn-key { width: 50px; height: 50px; }
+  .phn-key b, .phn-key.sym b { font-size: 22px; line-height: 22px; }
+  .phn-key.star b { font-size: 28px; line-height: 22px; padding-top: 8px; }
+  .phn-key small { font-size: 7px; line-height: 8px; letter-spacing: 1.2px; }
+  .phn-callbtn { width: 48px; height: 48px; }
+  .phn-callbtn svg { width: 21px; height: 21px; }
+  .phn-delete { width: 50px; height: 48px; }
+  .phn-delete svg { width: 20px; height: 15px; }
+}

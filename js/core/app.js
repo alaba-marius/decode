@@ -939,7 +939,7 @@ async function populateHomeScreen() {
   const gridOrder = [
     { id: 'calendar', label: 'Calendar' },
     { id: 'photos', label: 'Photos' },
-    { id: 'momento', label: 'Momento' },
+    { id: 'momento', label: 'Instagram' },
     { id: 'camera', label: 'Camera' },
     { id: 'maps', label: 'Maps' },
     { id: 'clock', label: 'Clock' },
