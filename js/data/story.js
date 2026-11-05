@@ -245,17 +245,12 @@ export const STORY = {
       ],
     },
     photos: {
-      albums: [
-        { name: 'All Photos', count: 247, cover: 'photo1' },
-        { name: 'Favorites', count: 23, cover: 'photo2' },
-        { name: 'People', count: 45, cover: 'photo3' },
-        { name: 'Places', count: 67, cover: 'photo4' },
-        { name: 'Camera Roll', count: 247, cover: 'photo5' },
-        { name: 'Screenshots', count: 34, cover: 'photo6' },
-        { name: 'Selfies', count: 18, cover: 'photo7' },
-        { name: 'Videos', count: 12, cover: 'photo8' },
+      // Library content, oldest first. `date` is a placeholder (MM/DD/YYYY) shown above the picture.
+      items: [
+        { id: 'xinyu', src: 'assets/images/avatar-Xinyu.jpg', date: '01/01/2025' },
+        { id: 'lockscreen', src: 'assets/images/default-lockscreen.jpg', date: '01/01/2025' },
+        { id: 'wallpaper', src: 'assets/images/main_wallpaper.jpg', date: '01/01/2025' },
       ],
-      grid: Array.from({ length: 30 }, (_, i) => ({ id: i + 1, src: `photo${(i % 8) + 1}`, isVideo: i % 7 === 0 })),
     },
     camera: {
       modes: ['Photo', 'Video', 'Portrait', 'Pano'],

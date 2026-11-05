@@ -17,6 +17,7 @@ import { STORY, currentDay, setCurrentDay, getCurrentDayData } from '../data/sto
 import { settingsApp } from '../apps/settings.js';
 import { messagesApp, deliverMessage, startFlow, updateMessagesBadge, markStoryUnlocked, restoreProgress } from '../apps/messages.js';
 import { weatherApp, updateWeatherWidget } from '../apps/weather.js';
+import { photosApp } from '../apps/photos.js';
 import { clockApp } from '../apps/clock.js';
 import { notesApp } from '../apps/notes.js';
 import { phoneApp, updatePhoneBadge } from '../apps/phone.js';
@@ -1009,7 +1010,7 @@ function openTarget(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (getPhoneContext() !== 'home') return;
-  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp, weather: weatherApp };
+  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp, weather: weatherApp, photos: photosApp };
   const launcher = launchers[appName];
   if (!launcher) return;
   setForegroundApp(appName);

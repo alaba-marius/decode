@@ -1,0 +1,232 @@
+// js/apps/photos.js
+// Photos app: Library tab (3-column grid, collapsing header) and a full photo viewer.
+// Albums tab is a placeholder for now. Tapping the heart in the viewer adds the photo to Favorites.
+//
+// Content lives in STORY.apps.photos.items (js/data/story.js).
+// Favorites are saved as a list of photo ids under 'drb:photoFavorites', so the Albums tab can
+// read them later with getFavoritePhotoIds().
+
+import { $, q, qa, setHTML, setPhoneContext } from '../core/render.js';
+import { get, set } from '../core/storage.js';
+import { playClick } from '../core/audio.js';
+import { setForegroundApp } from '../core/app.js';
+import { STORY } from '../data/story.js';
+
+const FAV_KEY = 'photoFavorites';
+
+let viewStack = [];
+let viewTransitionBusy = false;
+
+/* ---------- Icons (inline SVG) ---------- */
+
+const STROKE = 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"';
+const chevL = '<svg viewBox="0 0 12 21"><path fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" d="M10 2 2 10.5 10 19"/></svg>';
+const ICON = {
+  library: `<svg viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="3.5" ${STROKE}/><circle cx="9" cy="9" r="1.7" fill="currentColor"/><path d="M4 17.5l5-5 4 4 3-3 4.5 4.5" ${STROKE}/></svg>`,
+  albums: `<svg viewBox="0 0 24 24"><path d="M12 6.2C10 4.6 7 4.1 4 4.4v13.2c3-.3 6 .2 8 1.8 2-1.6 5-2.1 8-1.8V4.4c-3-.3-6 .2-8 1.8zM12 6.2v13.2" ${STROKE}/></svg>`,
+  share: `<svg viewBox="0 0 24 24"><path d="M12 14.5V3.5M8 7l4-3.5L16 7M7 10.5H5.5a1 1 0 0 0-1 1v8.2a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-8.2a1 1 0 0 0-1-1H17" ${STROKE}/></svg>`,
+  heart: '<svg viewBox="0 0 24 24"><path d="M12 20.4S4.6 15.9 3 11.5C1.9 8.3 3.7 5.2 6.8 5.2c1.9 0 3.5 1.1 5.2 3.1 1.7-2 3.3-3.1 5.2-3.1 3.1 0 4.9 3.1 3.8 6.3-1.6 4.4-9 8.9-9 8.9z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>',
+  info: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" ${STROKE}/><path d="M12 11v5.2" ${STROKE}/><circle cx="12" cy="7.9" r="1.1" fill="currentColor"/></svg>`,
+  trash: `<svg viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 4h5M6.5 7l.9 12.2a1 1 0 0 0 1 .9h7.2a1 1 0 0 0 1-.9L17.5 7M10 10.8v5.4M14 10.8v5.4" ${STROKE}/></svg>`,
+};
+
+/* ---------- Data ---------- */
+
+function getItems() {
+  return STORY.apps.photos.items;
+}
+
+/** Ids of the photos the user marked with the heart (used by the Albums tab later). */
+export function getFavoritePhotoIds() {
+  return get(FAV_KEY, []);
+}
+
+function isFavorite(id) {
+  return getFavoritePhotoIds().includes(id);
+}
+
+function toggleFavorite(id) {
+  const favs = getFavoritePhotoIds();
+  const next = favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id];
+  try { set(FAV_KEY, next); } catch (_) { /* storage full or blocked: ignore */ }
+  return next.includes(id);
+}
+
+/* ---------- View stack (push/pop, same pattern as notes.js) ---------- */
+
+function pushView(html, wireFn) {
+  if (viewTransitionBusy) return;
+  const apps = $('apps');
+  if (!apps) return;
+  viewTransitionBusy = true;
+
+  const holder = document.createElement('div');
+  holder.innerHTML = html.trim();
+  const viewEl = holder.firstElementChild;
+  viewEl.classList.add('push-in');
+
+  if (viewStack.length > 0) viewStack[viewStack.length - 1].classList.add('push-under');
+  apps.appendChild(viewEl);
+  viewStack.push(viewEl);
+  if (wireFn) wireFn(viewEl);
+
+  setTimeout(() => {
+    viewEl.classList.remove('push-in');
+    if (viewStack.length > 1) viewStack[viewStack.length - 2].classList.remove('push-under');
+    viewTransitionBusy = false;
+  }, 420);
+}
+
+function popView() {
+  if (viewTransitionBusy || viewStack.length <= 1) return;
+  viewTransitionBusy = true;
+
+  const topView = viewStack[viewStack.length - 1];
+  const underView = viewStack[viewStack.length - 2];
+  topView.classList.add('pop-out');
+  underView.classList.add('pop-reveal');
+
+  setTimeout(() => {
+    topView.remove();
+    viewStack.pop();
+    underView.classList.remove('pop-reveal');
+    viewTransitionBusy = false;
+  }, 340);
+}
+
+/* ---------- Library ---------- */
+
+function countLabel(n) {
+  return `${n} ${n === 1 ? 'Photo' : 'Photos'}`;
+}
+
+function libraryHTML() {
+  const items = getItems();
+  const cells = items.map((p) => `
+    <button class="pho-cell" data-id="${p.id}" aria-label="Photo">
+      <img src="${p.src}" alt="" decoding="async">
+    </button>`).join('');
+
+  return `
+    <div class="view has-tabs pho-root">
+      <section class="pho-pane on" data-tab="library">
+        <header class="nav">
+          <div class="nav-row">
+            <div class="nav-l"></div>
+            <div class="nav-t">Library</div>
+            <div class="nav-r"><button class="pho-select">Select</button></div>
+          </div>
+        </header>
+        <div class="scroll">
+          <h1 class="large-title">Library</h1>
+          <p class="pho-count">${countLabel(items.length)}</p>
+          <div class="pho-grid">${cells}</div>
+        </div>
+      </section>
+
+      <section class="pho-pane" data-tab="albums">
+        <header class="nav">
+          <div class="nav-row">
+            <div class="nav-l"></div>
+            <div class="nav-t">Albums</div>
+            <div class="nav-r"></div>
+          </div>
+        </header>
+        <div class="scroll">
+          <h1 class="large-title">Albums</h1>
+        </div>
+      </section>
+
+      <nav class="pho-tabbar" aria-label="Photos">
+        <button class="pho-tab on" data-tab="library">${ICON.library}<span>Library</span></button>
+        <button class="pho-tab" data-tab="albums">${ICON.albums}<span>Albums</span></button>
+      </nav>
+    </div>`;
+}
+
+function wireLibrary(root) {
+  // Collapsing header: the small title + blur appear once the large title scrolls away
+  qa('.pho-pane', root).forEach((pane) => {
+    const scroll = pane.querySelector('.scroll');
+    const nav = pane.querySelector('.nav');
+    if (scroll && nav) {
+      scroll.addEventListener('scroll', () => nav.classList.toggle('scrolled', scroll.scrollTop > 36), { passive: true });
+    }
+  });
+
+  // Tabs
+  qa('.pho-tab', root).forEach((tab) => {
+    tab.addEventListener('click', () => {
+      playClick();
+      const name = tab.dataset.tab;
+      qa('.pho-tab', root).forEach((t) => t.classList.toggle('on', t === tab));
+      qa('.pho-pane', root).forEach((p) => p.classList.toggle('on', p.dataset.tab === name));
+    });
+  });
+
+  // Open a photo
+  qa('.pho-cell', root).forEach((cell) => {
+    cell.addEventListener('click', () => {
+      playClick();
+      const photo = getItems().find((p) => p.id === cell.dataset.id);
+      if (photo) openViewer(photo);
+    });
+  });
+}
+
+/* ---------- Photo viewer ---------- */
+
+function viewerHTML(photo) {
+  const fav = isFavorite(photo.id);
+  return `
+    <div class="view pho-viewer">
+      <header class="nav solid">
+        <div class="nav-row">
+          <div class="nav-l"><button class="back" data-back>${chevL}<span>Library</span></button></div>
+          <div class="nav-t">${photo.date}</div>
+          <div class="nav-r"></div>
+        </div>
+      </header>
+      <div class="pho-stage"><img src="${photo.src}" alt=""></div>
+      <div class="pho-vbar">
+        <button class="pho-vbtn" aria-label="Share">${ICON.share}</button>
+        <button class="pho-vbtn pho-heart${fav ? ' on' : ''}" data-fav aria-label="Favorite" aria-pressed="${fav}">${ICON.heart}</button>
+        <button class="pho-vbtn" aria-label="Info">${ICON.info}</button>
+        <button class="pho-vbtn" aria-label="Delete">${ICON.trash}</button>
+      </div>
+    </div>`;
+}
+
+function openViewer(photo) {
+  pushView(viewerHTML(photo), (viewEl) => {
+    const back = viewEl.querySelector('[data-back]');
+    if (back) back.addEventListener('click', () => { playClick(); popView(); });
+
+    const heart = viewEl.querySelector('[data-fav]');
+    if (heart) {
+      heart.addEventListener('click', () => {
+        playClick();
+        const on = toggleFavorite(photo.id);
+        heart.classList.toggle('on', on);
+        heart.setAttribute('aria-pressed', String(on));
+      });
+    }
+  });
+}
+
+/* ---------- App entry ---------- */
+
+export function photosApp() {
+  const apps = $('apps');
+  if (!apps) return;
+
+  setHTML(apps, libraryHTML());
+  const root = apps.querySelector('.pho-root');
+  viewStack = [root];
+  viewTransitionBusy = false;
+  wireLibrary(root);
+
+  apps.hidden = false;
+  setPhoneContext('app');
+  setForegroundApp('photos');
+}
