@@ -38,6 +38,8 @@ let homePopulated = false;
 let homeReady = null; // promise: home screen built (shared so it is only built once)
 let wallpaperVersion = 0;
 let flowStarted = false;
+let navTipReady = false; // the gesture tip waits for the first time the home screen is visible after unlocking
+let navTipTimer = 0;
 let foregroundApp = null; // id of the app currently open, or null on home/lock/pass
 let fromCardNext = false; // app is opening from a switcher card: expand from that card's preview
 
@@ -48,6 +50,8 @@ let pendingOpen = null;
 // The app itself opens sooner (1000 ms on a notification unlock); only the
 // first typing flow is delayed so the user lands on home first.
 const FLOW_START_DELAY_MS = 3000;
+const NAV_TIP_TEXT = 'Bottom bar: tap or swipe ↑ to go home · swipe ↑ and hold to see your apps';
+const NAV_TIP_MS = 9000;
 
 /**
  * Initialize the phone simulator.
@@ -702,6 +706,21 @@ export async function goHome() {
   setForegroundApp(null);
   setPhoneContext('home');
   playClick();
+  maybeShowNavTip();
+}
+
+/** Show the bottom-bar gesture tip once, the first time the home screen is visible after unlocking. */
+function maybeShowNavTip() {
+  if (!navTipReady) return;
+  navTipReady = false;
+  const tip = $('navTip');
+  if (!tip) return;
+  tip.hidden = false;
+  void tip.offsetWidth;
+  showNavTip(NAV_TIP_TEXT);
+  clearTimeout(navTipTimer);
+  navTipTimer = setTimeout(hideNavTip, NAV_TIP_MS);
+  $('phone').addEventListener('pointerdown', () => { clearTimeout(navTipTimer); hideNavTip(); }, { once: true });
 }
 
 /**
@@ -741,6 +760,8 @@ export async function unlock() {
   // Passcode screen visibility controlled by data-ctx via CSS
   await goHome();
   playConfirm();
+  navTipReady = true;
+  if (!pendingOpen) maybeShowNavTip(); // via a notification tap the tip waits until the user first returns home
 
   // Set reference date on first unlock — dynamic dates (notes seed, message
   // timestamps) are computed relative to this captured date/time until a story

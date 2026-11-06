@@ -262,3 +262,6 @@
 .bt-h { padding: 22px 32px 7px; font-size: 13px; text-transform: uppercase; letter-spacing: .02em; color: var(--label2,#8e8e93); }
 .bt-foot { padding: 8px 32px; font-size: 13px; line-height: 1.35; color: var(--label2,#8e8e93); }
 .grouped .group .switch.on { pointer-events: none; }
+
+/* App switcher previews live in #switcher .snap, not #apps: repeat the unread-dot fix there so it stays a circle. */
+#switcher .snap .view[data-view="messages-list"] .row .unread { width: 10px !important; height: 10px !important; min-width: 0 !important; max-width: none !important; padding: 0 !important; flex: 0 0 10px !important; }
