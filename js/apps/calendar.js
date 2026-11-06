@@ -178,3 +178,24 @@ export function updateCalendarWidget() {
 
 // Keep the widget in step with the clock (new day, events that have ended).
 setInterval(updateCalendarWidget, 60000);
+
+/* ---------- Home-screen icon ---------- */
+
+// Same white rounded square as the old assets/icons/calendar.svg; the weekday and date are live text.
+const ICON_SHAPE = 'M94,120H26A25.9482,25.9482,0,0,1,0,94V26A25.9482,25.9482,0,0,1,26,0H94a25.9482,25.9482,0,0,1,26,26V94A25.9482,25.9482,0,0,1,94,120Z';
+
+/** The Calendar app icon (SVG markup) showing today's real weekday and date. */
+export function calendarIconSvg() {
+  const now = new Date();
+  const wd = WEEKDAYS[now.getDay()].slice(0, 3).toUpperCase();
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120" preserveAspectRatio="xMidYMid meet"><path fill="#fff" fill-rule="evenodd" d="${ICON_SHAPE}"></path><text class="ci-wd" x="60" y="31" text-anchor="middle" fill="#ff3b30" font-size="21" font-weight="600" letter-spacing="0.5">${wd}</text><text class="ci-dn" x="60" y="98" text-anchor="middle" fill="#000" font-size="70" font-weight="300">${now.getDate()}</text></svg>`;
+}
+
+/** Refresh every Calendar icon on screen (home grid and app switcher) when the day changes. */
+export function updateCalendarIcon() {
+  const now = new Date();
+  const wd = WEEKDAYS[now.getDay()].slice(0, 3).toUpperCase();
+  document.querySelectorAll('.ci-wd').forEach((el) => { el.textContent = wd; });
+  document.querySelectorAll('.ci-dn').forEach((el) => { el.textContent = now.getDate(); });
+}
+setInterval(updateCalendarIcon, 60000);

@@ -18,7 +18,7 @@ import { settingsApp } from '../apps/settings.js';
 import { messagesApp, deliverMessage, startFlow, updateMessagesBadge, markStoryUnlocked, restoreProgress } from '../apps/messages.js';
 import { weatherApp, updateWeatherWidget } from '../apps/weather.js';
 import { photosApp } from '../apps/photos.js';
-import { calendarApp, updateCalendarWidget } from '../apps/calendar.js';
+import { calendarApp, updateCalendarWidget, calendarIconSvg } from '../apps/calendar.js';
 import { clockApp } from '../apps/clock.js';
 import { notesApp } from '../apps/notes.js';
 import { phoneApp, updatePhoneBadge } from '../apps/phone.js';
@@ -871,7 +871,6 @@ export function setForegroundApp(id) {
 async function populateHomeScreen() {
   // Icon map: app ID -> icon asset path
   const iconMap = {
-    calendar: 'assets/icons/calendar.svg',
     photos: 'assets/icons/photos.svg',
     momento: 'assets/icons/instagram.svg',
     camera: 'assets/icons/camera.svg',
@@ -934,6 +933,7 @@ async function populateHomeScreen() {
 
   // Helper to get icon HTML for an app
   const getIconHtml = (appId) => {
+    if (appId === 'calendar') return `<span class="ico">${calendarIconSvg()}</span>`; // live date, not a static file
     const svg = iconCache[appId];
     if (svg) {
       // Ensure SVG has proper sizing - the CSS handles .ico svg { width: 36px; height: 36px; }
