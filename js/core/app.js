@@ -33,6 +33,7 @@ let cleanupFns = [];
 let passcodeBuffer = '';
 let passcodeFails = 0;
 let homePopulated = false;
+let homeReady = null; // promise: home screen built (shared so it is only built once)
 let wallpaperVersion = 0;
 let flowStarted = false;
 let foregroundApp = null; // id of the app currently open, or null on home/lock/pass
@@ -167,6 +168,9 @@ export function init() {
     startFlow('unknown-number', 'start', FLOW_START_DELAY_MS); // no-op if that node already started
     goHome().then(() => updateMessagesBadge());
   }
+
+  // Build the home screen now, while the lock screen is showing, so unlocking is instant.
+  ensureHome();
 }
 
 /**
@@ -688,6 +692,14 @@ export function showLockScreen() {
   // No sound for Cancel on passcode screen
 }
 
+// Builds the home screen once. One shared promise, so the boot-time build and goHome() never both run it.
+function ensureHome() {
+  if (!homeReady) {
+    homeReady = populateHomeScreen().then(() => { homePopulated = true; });
+  }
+  return homeReady;
+}
+
 /**
  * Navigate to home screen.
  */
@@ -696,10 +708,7 @@ export async function goHome() {
   hideNotificationBanner();
   hideNavTip();
   hideSwitcher();
-  if (!homePopulated) {
-    await populateHomeScreen();
-    homePopulated = true;
-  }
+  await ensureHome();
   setForegroundApp(null);
   setPhoneContext('home');
   playClick();
@@ -869,7 +878,7 @@ async function populateHomeScreen() {
 
   // Fetch and cache all icon SVGs
   const iconCache = {};
-  for (const [appId, path] of Object.entries(iconMap)) {
+  await Promise.all(Object.entries(iconMap).map(async ([appId, path]) => {
     try {
       const res = await fetch(path);
       if (res.ok) {
@@ -910,7 +919,7 @@ async function populateHomeScreen() {
     } catch (e) {
       console.warn(`Error loading icon ${path}:`, e);
     }
-  }
+  }));
 
   // Helper to get icon HTML for an app
   const getIconHtml = (appId) => {
