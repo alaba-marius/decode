@@ -110,3 +110,10 @@
 .pho-vbtn:active { opacity: 0.6; }
 .pho-heart.on { color: var(--red); }
 .pho-heart.on svg path { fill: currentColor; }
+
+
+/* Photo viewer swipe: horizontal track of slides, one photo per slide */
+.pho-stage { overflow: hidden; touch-action: pan-y; }
+.pho-track { flex: 0 0 100%; width: 100%; height: 100%; display: flex; will-change: transform; }
+.pho-slide { flex: 0 0 100%; width: 100%; height: 100%; }
+.pho-slide img { -webkit-user-drag: none; user-select: none; }

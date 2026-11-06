@@ -176,8 +176,12 @@ function wireLibrary(root) {
 
 /* ---------- Photo viewer ---------- */
 
-function viewerHTML(photo) {
+function viewerHTML(items, index) {
+  const photo = items[index];
   const fav = isFavorite(photo.id);
+  const slides = items
+    .map((p) => `<div class="pho-slide"><img src="${p.src}" alt="" draggable="false"></div>`)
+    .join('');
   return `
     <div class="view pho-viewer">
       <header class="nav solid">
@@ -187,7 +191,7 @@ function viewerHTML(photo) {
           <div class="nav-r"></div>
         </div>
       </header>
-      <div class="pho-stage"><img src="${photo.src}" alt=""></div>
+      <div class="pho-stage"><div class="pho-track">${slides}</div></div>
       <div class="pho-vbar">
         <button class="pho-vbtn" aria-label="Share">${ICON.share}</button>
         <button class="pho-vbtn pho-heart${fav ? ' on' : ''}" data-fav aria-label="Favorite" aria-pressed="${fav}">${ICON.heart}</button>
@@ -198,19 +202,79 @@ function viewerHTML(photo) {
 }
 
 function openViewer(photo) {
-  pushView(viewerHTML(photo), (viewEl) => {
+  const items = getItems();
+  let index = Math.max(0, items.findIndex((p) => p.id === photo.id));
+
+  pushView(viewerHTML(items, index), (viewEl) => {
     const back = viewEl.querySelector('[data-back]');
     if (back) back.addEventListener('click', () => { playClick(); popView(); });
 
     const heart = viewEl.querySelector('[data-fav]');
+    const title = viewEl.querySelector('.nav-t');
+    const stage = viewEl.querySelector('.pho-stage');
+    const track = viewEl.querySelector('.pho-track');
+
+    // Header date and heart always follow the photo that is currently shown.
+    const syncChrome = () => {
+      const p = items[index];
+      if (title) title.textContent = p.date;
+      if (heart) {
+        const on = isFavorite(p.id);
+        heart.classList.toggle('on', on);
+        heart.setAttribute('aria-pressed', String(on));
+      }
+    };
+
     if (heart) {
       heart.addEventListener('click', () => {
         playClick();
-        const on = toggleFavorite(photo.id);
+        const on = toggleFavorite(items[index].id);
         heart.classList.toggle('on', on);
         heart.setAttribute('aria-pressed', String(on));
       });
     }
+
+    // Swipe left/right between photos (left = next, right = previous), like the iPhone.
+    if (!stage || !track) return;
+    const place = (dx, animate) => {
+      track.style.transition = animate ? 'transform 320ms cubic-bezier(0.2, 0.9, 0.25, 1)' : 'none';
+      track.style.transform = `translateX(calc(${-index * 100}% + ${dx}px))`;
+    };
+    place(0, false);
+
+    let drag = null;
+    let busy = false;
+    stage.addEventListener('pointerdown', (e) => {
+      if (busy || drag) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      drag = { id: e.pointerId, x: e.clientX, t: performance.now(), dx: 0 };
+      try { stage.setPointerCapture(e.pointerId); } catch (_) { /* capture not supported */ }
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      let dx = e.clientX - drag.x;
+      const atEdge = (dx > 0 && index === 0) || (dx < 0 && index === items.length - 1);
+      if (atEdge) dx *= 0.35; // rubber-band at the first and last photo
+      drag.dx = dx;
+      place(dx, false);
+    });
+    const finish = (e, cancelled) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = drag.dx;
+      const dt = Math.max(1, performance.now() - drag.t);
+      drag = null;
+      const w = stage.clientWidth || 1;
+      const fast = Math.abs(dx) > 20 && Math.abs(dx) / dt > 0.4;
+      let next = index;
+      if (!cancelled && (Math.abs(dx) > w * 0.25 || fast)) next = dx < 0 ? index + 1 : index - 1;
+      if (next < 0 || next >= items.length) next = index;
+      if (next !== index) { index = next; syncChrome(); }
+      busy = true;
+      place(0, true);
+      setTimeout(() => { busy = false; }, 330);
+    };
+    stage.addEventListener('pointerup', (e) => finish(e, false));
+    stage.addEventListener('pointercancel', (e) => finish(e, true));
   });
 }
 

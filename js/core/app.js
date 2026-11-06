@@ -739,8 +739,6 @@ export function showPasscode(playSound = true) {
  */
 export async function unlock() {
   const pass = $('pass');
-  const lock = $('lock');
-  if (lock) removeClass(lock, 'away');
   // Passcode screen visibility controlled by data-ctx via CSS
   await goHome();
   playConfirm();
