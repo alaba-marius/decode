@@ -27,6 +27,7 @@ import {
   wireLockNotifications
 } from './lock-notifications.js';
 import { showNotificationBanner, hideNotificationBanner, registerNotificationApp } from './notification-banner.js';
+import { wireSwitcher, noteAppOpened, captureApp } from './switcher.js';
 
 // Internal state
 let initialized = false;
@@ -38,6 +39,7 @@ let homeReady = null; // promise: home screen built (shared so it is only built 
 let wallpaperVersion = 0;
 let flowStarted = false;
 let foregroundApp = null; // id of the app currently open, or null on home/lock/pass
+let fromCardNext = false; // app is opening from a switcher card: expand from that card's preview
 
 // Notification tap target (set when a notification is tapped, cleared on unlock)
 let pendingOpen = null;
@@ -77,6 +79,9 @@ export function init() {
 
   // Wire home bar (home gesture)
   wireHomeBar();
+
+  // Wire app switcher (home-bar hold gesture + card wiring)
+  wireSwitcher();
 
   // Wire back-to-app button
   wireBackButton();
@@ -623,22 +628,6 @@ function wireHomeBar() {
       }
       // pass context: do nothing (no bypass)
     },
-    onSwipe: (dir) => {
-      if (dir === 'up') {
-        const ctx = getPhoneContext();
-        const apps = $('apps');
-        // lock context: handled by wireLockScreen() on phone element (avoids pointerleave on small homebar)
-        if (ctx === 'app') {
-          if (apps && hasClass(apps, 'closing')) return;
-          playClick();
-          closeApp();
-        } else if (ctx !== 'lock' && ctx !== 'pass') {
-          playClick();
-          showSwitcher();
-        }
-        // pass context: do nothing (no bypass)
-      }
-    },
     swipeMinDist: 15
   });
   cleanupFns.push(cleanup);
@@ -1023,10 +1012,16 @@ function openTarget(appName, arg) {
   const launcher = launchers[appName];
   if (!launcher) return;
   setForegroundApp(appName);
+  noteAppOpened(appName);
   launcher(arg);
   apps.hidden = false;
   removeClass(apps, 'closing');
-  removeClass(apps, 'from-card');
+  if (fromCardNext) {
+    addClass(apps, 'from-card');
+    fromCardNext = false;
+  } else {
+    removeClass(apps, 'from-card');
+  }
   addClass(apps, 'open');
   hideNC();
   hideNotificationBanner();
@@ -1041,6 +1036,9 @@ export async function closeApp() {
   if (!apps) return;
   if (hasClass(apps, 'closing')) return;
 
+  // Save a snapshot of the current screen for the app-switcher card before it closes.
+  captureApp();
+
   addClass(apps, 'closing');
   await goHome();
   await new Promise((resolve) => setTimeout(resolve, 320));
@@ -1049,6 +1047,18 @@ export async function closeApp() {
   clear(apps);
   apps.hidden = true;
   setForegroundApp(null);
+}
+
+/**
+ * Open an app from a switcher card. Marks the next open as a card expansion
+ * (read by openTarget) and passes the card's scale so the home screen can
+ * grow out of that preview.
+ */
+export function launchFromCard(name, cardScale) {
+  fromCardNext = true;
+  const apps = $('apps');
+  if (apps) apps.style.setProperty('--s0', String(cardScale));
+  openApp(name);
 }
 
 /**

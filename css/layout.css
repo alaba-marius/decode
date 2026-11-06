@@ -143,7 +143,7 @@ svg { display: block; }
   );
 }
 
-/* Home‑screen wallpaper layer */
+/* Home-screen wallpaper layer */
 .wall-photo-home {
   position: absolute;
   inset: 0;
@@ -155,13 +155,13 @@ svg { display: block; }
   transition: opacity 0.45s, filter 0.4s, transform 0.5s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
 
-/* Show the home‑screen wallpaper in home and app contexts */
+/* Show the home-screen wallpaper in home and app contexts */
 .phone[data-ctx="home"] .wall-photo-home,
 .phone[data-ctx="app"] .wall-photo-home {
   opacity: 1;
 }
 
-/* Initial lock‑screen fallback wallpaper – visible before JS runs */
+/* Initial lock-screen fallback wallpaper - visible before JS runs */
 .wall-lock-default {
   position: absolute;
   inset: 0;
@@ -253,7 +253,7 @@ svg { display: block; }
   transition: transform 380ms cubic-bezier(0.3, 0.7, 0.2, 1), opacity 380ms cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 
-/* Bottom controls on lock screen: side‑by‑side */
+/* Bottom controls on lock screen: side-by-side */
 .lock-bottom {
   display: flex;
   justify-content: space-between;
@@ -268,7 +268,7 @@ svg { display: block; }
 .lock-bottom .round:first-child { margin-left: 11px; }
 .lock-bottom .round:last-child { margin-right: 15px; }
 
-/* Lock‑screen clock & date typography */
+/* Lock-screen clock & date typography */
 .phone[data-ctx="lock"] #lockDate,
 .phone[data-ctx="pass"] #lockDate {
   font-size: 21px;
@@ -721,3 +721,20 @@ svg { display: block; }
   background: url("../assets/images/broken-screen.svg") center / 100% 100% no-repeat;
 }
 .phone[data-cracked="0"] #crack { display: none; }
+
+/* App Switcher: interaction, label icon and expand-from-card (card layout rules are above) */
+#switcher { position: absolute; inset: 0; }
+#switcher:not(.on) { pointer-events: none; }
+.phone:has(#switcher.on) .status { z-index: 86; } /* keep the clock visible over the switcher */
+.sw-track { touch-action: pan-x; overscroll-behavior-x: contain; }
+.sw-card { cursor: pointer; }
+.sw-ico { display: block; flex: none; width: 28px; height: 28px; }
+.sw-ico svg { display: block; width: 28px; height: 28px; border-radius: 7px; }
+.sw-blank .sw-ico { width: 64px; height: 64px; }
+.sw-blank .sw-ico svg { width: 64px; height: 64px; border-radius: 15px; }
+#apps.open.from-card:not(.closing) { animation: appCard 0.42s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+
+/* App Switcher polish: keep rounded corners on every browser, and the close hint */
+@media (min-width: 521px) { #switcher { border-radius: 55px; } }
+.sw-frame { clip-path: inset(0 round 30px); }
+.sw-hint { pointer-events: none; }
