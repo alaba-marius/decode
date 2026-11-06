@@ -49,6 +49,7 @@ function toggleFavorite(id) {
   const favs = getFavoritePhotoIds();
   const next = favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id];
   try { set(FAV_KEY, next); } catch (_) { /* storage full or blocked: ignore */ }
+  viewStack.forEach((v) => { if (v._refresh) v._refresh(); }); // keep the Favorites album in sync
   return next.includes(id);
 }
 
@@ -134,6 +135,7 @@ function libraryHTML() {
         </header>
         <div class="scroll">
           <h1 class="large-title">Albums</h1>
+          <div class="pho-albums"></div>
         </div>
       </section>
 
@@ -174,6 +176,125 @@ function wireLibrary(root) {
   });
 }
 
+/* ---------- Albums ---------- */
+
+const ICON_LOCK = '<svg viewBox="0 0 24 24"><rect x="5" y="10.5" width="14" height="10" rx="2.4" fill="currentColor"/><path d="M8.2 10.5V8a3.8 3.8 0 0 1 7.6 0v2.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+const ICON_FACEID = '<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15v-5a6 6 0 0 1 6-6h5M33 4h5a6 6 0 0 1 6 6v5M44 33v5a6 6 0 0 1-6 6h-5M15 44h-5a6 6 0 0 1-6-6v-5"/><g class="fid-face"><path d="M17 18v4M31 18v4M24 18v8h-2M16.5 32c2 2.5 4.5 3.5 7.5 3.5s5.5-1 7.5-3.5"/></g></svg>';
+
+function favoritePhotos() {
+  const favs = getFavoritePhotoIds();
+  return getItems().filter((p) => favs.includes(p.id));
+}
+
+// The three albums. Hidden has no list: it is locked behind Face ID.
+function getAlbums() {
+  return [
+    { id: 'recents', name: 'Recents', list: getItems() },
+    { id: 'favorites', name: 'Favorites', list: favoritePhotos() },
+    { id: 'hidden', name: 'Hidden', list: null },
+  ];
+}
+
+function renderAlbums(root) {
+  const box = root.querySelector('.pho-albums');
+  if (!box) return;
+  box.innerHTML = getAlbums().map((a) => {
+    let cover;
+    let sub;
+    if (!a.list) {
+      cover = `<span class="pho-album-cover pho-album-locked">${ICON_LOCK}</span>`;
+      sub = 'Locked';
+    } else if (a.list.length === 0) {
+      cover = `<span class="pho-album-cover pho-album-empty">${ICON.heart}</span>`;
+      sub = '0';
+    } else {
+      cover = `<span class="pho-album-cover"><img src="${a.list[a.list.length - 1].src}" alt="" decoding="async"></span>`;
+      sub = String(a.list.length);
+    }
+    return `<button class="pho-album" data-album="${a.id}">${cover}<span class="pho-album-name">${a.name}</span><span class="pho-album-count">${sub}</span></button>`;
+  }).join('');
+}
+
+function wireAlbums(root) {
+  renderAlbums(root);
+  root._refresh = () => renderAlbums(root);
+  const box = root.querySelector('.pho-albums');
+  if (!box) return;
+  box.addEventListener('click', (e) => {
+    const btn = e.target.closest('.pho-album');
+    if (!btn) return;
+    playClick();
+    if (btn.dataset.album === 'hidden') tryFaceId(root);
+    else openAlbum(btn.dataset.album);
+  });
+}
+
+// Album page: same grid as the Library. Favorites always mirrors the hearted photos.
+function openAlbum(id) {
+  const album = getAlbums().find((a) => a.id === id);
+  if (!album || !album.list) return;
+  const currentList = () => getAlbums().find((a) => a.id === id).list;
+  const bodyHTML = (list) => (list.length === 0
+    ? '<div class="pho-empty">No Photos</div>'
+    : `<p class="pho-count">${countLabel(list.length)}</p><div class="pho-grid">${list.map((p) => `<button class="pho-cell" data-id="${p.id}" aria-label="Photo"><img src="${p.src}" alt="" decoding="async"></button>`).join('')}</div>`);
+  const html = `
+    <div class="view pho-album-view">
+      <header class="nav">
+        <div class="nav-row">
+          <div class="nav-l"><button class="back" data-back>${chevL}<span>Albums</span></button></div>
+          <div class="nav-t">${album.name}</div>
+          <div class="nav-r"></div>
+        </div>
+      </header>
+      <div class="scroll">
+        <h1 class="large-title">${album.name}</h1>
+        <div class="pho-album-body">${bodyHTML(album.list)}</div>
+      </div>
+    </div>`;
+  pushView(html, (viewEl) => {
+    const back = viewEl.querySelector('[data-back]');
+    if (back) back.addEventListener('click', () => { playClick(); popView(); });
+    const scroll = viewEl.querySelector('.scroll');
+    const nav = viewEl.querySelector('.nav');
+    if (scroll && nav) {
+      scroll.addEventListener('scroll', () => nav.classList.toggle('scrolled', scroll.scrollTop > 36), { passive: true });
+    }
+    const body = viewEl.querySelector('.pho-album-body');
+    body.addEventListener('click', (e) => {
+      const cell = e.target.closest('.pho-cell');
+      if (!cell) return;
+      playClick();
+      const list = currentList();
+      const photo = list.find((p) => p.id === cell.dataset.id);
+      if (photo) openViewer(photo, list);
+    });
+    viewEl._refresh = () => { body.innerHTML = bodyHTML(currentList()); };
+  });
+}
+
+// Hidden album: Face ID scans, then fails (in the story the phone is broken). The album stays locked.
+let faceIdBusy = false;
+function tryFaceId(root) {
+  if (faceIdBusy) return;
+  faceIdBusy = true;
+  const dim = document.createElement('div');
+  dim.className = 'pho-faceid-dim';
+  dim.innerHTML = `<div class="pho-faceid scanning">${ICON_FACEID}<span class="pho-faceid-label">Face ID</span></div>`;
+  root.appendChild(dim);
+  const card = dim.firstElementChild;
+  const label = dim.querySelector('.pho-faceid-label');
+  requestAnimationFrame(() => dim.classList.add('show'));
+  setTimeout(() => {
+    card.classList.remove('scanning');
+    card.classList.add('failed');
+    label.textContent = 'Face ID Not Available';
+  }, 1700);
+  setTimeout(() => {
+    dim.classList.remove('show');
+    setTimeout(() => { dim.remove(); faceIdBusy = false; }, 260);
+  }, 3000);
+}
+
 /* ---------- Photo viewer ---------- */
 
 function viewerHTML(items, index) {
@@ -201,8 +322,8 @@ function viewerHTML(items, index) {
     </div>`;
 }
 
-function openViewer(photo) {
-  const items = getItems();
+function openViewer(photo, list) {
+  const items = list || getItems();
   let index = Math.max(0, items.findIndex((p) => p.id === photo.id));
 
   pushView(viewerHTML(items, index), (viewEl) => {
@@ -289,6 +410,7 @@ export function photosApp() {
   viewStack = [root];
   viewTransitionBusy = false;
   wireLibrary(root);
+  wireAlbums(root);
 
   apps.hidden = false;
   setPhoneContext('app');
