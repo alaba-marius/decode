@@ -18,6 +18,7 @@ import { settingsApp } from '../apps/settings.js';
 import { messagesApp, deliverMessage, startFlow, updateMessagesBadge, markStoryUnlocked, restoreProgress } from '../apps/messages.js';
 import { weatherApp, updateWeatherWidget } from '../apps/weather.js';
 import { photosApp } from '../apps/photos.js';
+import { calendarApp, updateCalendarWidget } from '../apps/calendar.js';
 import { clockApp } from '../apps/clock.js';
 import { notesApp } from '../apps/notes.js';
 import { phoneApp, updatePhoneBadge } from '../apps/phone.js';
@@ -940,6 +941,7 @@ async function populateHomeScreen() {
       <div><button class="widget w-cal" data-app="calendar"><span class="wd">Day</span><span class="dn">--</span><span class="wev" style="border-color:#ff9500"><b>Event</b><span>Today</span></span></button><span class="w-label">Calendar</span></div>
     `;
     updateWeatherWidget(); // fill the Weather widget from the current time
+    updateCalendarWidget(); // fill the Calendar widget from today's date
   }
 
   // Grid apps in reference order
@@ -1017,7 +1019,7 @@ function openTarget(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (getPhoneContext() !== 'home') return;
-  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp, weather: weatherApp, photos: photosApp };
+  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp, weather: weatherApp, photos: photosApp, calendar: calendarApp };
   const launcher = launchers[appName];
   if (!launcher) return;
   setForegroundApp(appName);

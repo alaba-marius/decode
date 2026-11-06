@@ -291,13 +291,15 @@ export const STORY = {
       ],
     },
     calendar: {
+      // `offset` = days from today (0 = today, -3 = three days ago, 2 = in two days), so the events
+      // always sit around the real current date. Colors: blue, red, green, orange, purple.
       events: [
-        { id: 1, title: 'Team Meeting', date: '2024-01-15', time: '10:00', endTime: '11:00', location: 'Conference Room A', color: 'blue' },
-        { id: 2, title: 'Doctor Appointment', date: '2024-01-15', time: '15:30', endTime: '16:00', location: 'Medical Center', color: 'red' },
-        { id: 3, title: 'Project Review', date: '2024-01-16', time: '11:00', endTime: '12:00', location: 'Meeting Room B', color: 'blue' },
-        { id: 4, title: 'Gym Session', date: '2024-01-16', time: '18:00', endTime: '19:00', location: 'Fitness Center', color: 'green' },
-        { id: 5, title: 'Lunch with bff 4ever!!', date: '2024-01-17', time: '13:00', endTime: '14:00', location: 'Downtown Cafe', color: 'orange' },
-        { id: 6, title: 'Video Call', date: '2024-01-17', time: '16:00', endTime: '17:00', location: 'Online', color: 'purple' },
+        { id: 1, title: 'Team Meeting', offset: -3, time: '10:00', endTime: '11:00', location: 'Conference Room A', color: 'blue' },
+        { id: 2, title: 'Doctor Appointment', offset: -3, time: '15:30', endTime: '16:00', location: 'Medical Center', color: 'red' },
+        { id: 3, title: 'Project Review', offset: -1, time: '11:00', endTime: '12:00', location: 'Meeting Room B', color: 'blue' },
+        { id: 4, title: 'Gym Session', offset: 0, time: '18:00', endTime: '19:00', location: 'Fitness Center', color: 'green' },
+        { id: 5, title: 'Lunch with bff 4ever!!', offset: 2, time: '13:00', endTime: '14:00', location: 'Downtown Cafe', color: 'orange' },
+        { id: 6, title: 'Video Call', offset: 2, time: '16:00', endTime: '17:00', location: 'Online', color: 'purple' },
       ],
     },
     notes: {
