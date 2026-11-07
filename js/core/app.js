@@ -574,13 +574,54 @@ function wireHomeScreen() {
     openApp(el.dataset.app);
   });
 
-  const hCleanup = onHorizontalSwipe(home, (dir) => {
-    const next = dir === 'left' ? homePage + 1 : homePage - 1;
-    if (next === homePage || next < 0 || next > 1) return;
-    setHomePage(next);
-    playClick();
-  });
-  cleanupFns.push(hCleanup);
+  // Live page drag: the pages follow the finger/mouse, then snap on release
+  let pid = null, sx = 0, sy = 0, st = 0, dragging = false, scale = 1, lastDx = 0, suppressClick = false;
+  const onDown = (e) => {
+    if (pid !== null || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    pid = e.pointerId; sx = e.clientX; sy = e.clientY; st = Date.now(); dragging = false; lastDx = 0;
+    const r = home.getBoundingClientRect();
+    scale = home.clientWidth ? r.width / home.clientWidth : 1; // desktop phone is scaled
+  };
+  const onMove = (e) => {
+    if (e.pointerId !== pid) return;
+    const dx = (e.clientX - sx) / scale, dy = (e.clientY - sy) / scale;
+    if (!dragging) {
+      if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(dy)) return; // not a horizontal drag yet
+      dragging = true;
+    }
+    let off = dx;
+    if ((homePage === 0 && dx > 0) || (homePage === 1 && dx < 0)) off = dx * 0.3; // rubber band at the ends
+    lastDx = dx;
+    layoutHomePages(off, false);
+  };
+  const onUp = (e) => {
+    if (e.pointerId !== pid) return;
+    pid = null;
+    if (!dragging) return;
+    dragging = false;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    const W = home.clientWidth || 1;
+    const v = lastDx / Math.max(1, Date.now() - st); // px per ms
+    let next = homePage;
+    if (lastDx < 0 && (-lastDx > W * 0.2 || v < -0.4)) next = homePage + 1;
+    else if (lastDx > 0 && (lastDx > W * 0.2 || v > 0.4)) next = homePage - 1;
+    next = Math.max(0, Math.min(1, next));
+    if (next !== homePage) playClick();
+    setHomePage(next); // also animates back if unchanged
+  };
+  home.addEventListener('pointerdown', onDown);
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+  home.addEventListener('click', (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+  window.addEventListener('resize', () => layoutHomePages(0, false));
+  const hCleanup = () => {
+    home.removeEventListener('pointerdown', onDown);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+  };
 }
 
 /**
@@ -878,11 +919,26 @@ function setHomePage(n) {
   homePage = Math.max(0, Math.min(1, n));
   const home = $('home');
   if (home) home.dataset.page = String(homePage);
+  layoutHomePages(0, true);
   const pd = $('pageDots');
   if (pd) {
     if (!pd.children.length) pd.innerHTML = '<i></i><i></i>';
     Array.from(pd.children).forEach((d, i) => d.classList.toggle('on', i === homePage));
   }
+}
+
+// Position the two pages; dragPx is the live finger offset (layout px), animate = ease into place
+function layoutHomePages(dragPx = 0, animate = false) {
+  const home = $('home');
+  if (!home) return;
+  const W = home.clientWidth;
+  const t = animate ? 'transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1)' : 'none';
+  [['widgets', 0], ['grid', 0], ['grid2', 1]].forEach(([id, page]) => {
+    const el = $(id);
+    if (!el) return;
+    el.style.transition = t;
+    el.style.transform = `translateX(${(page - homePage) * W + dragPx}px)`;
+  });
 }
 
 async function populateHomeScreen() {
