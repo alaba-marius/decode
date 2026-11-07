@@ -1,0 +1,80 @@
+/* ============================================================
+   Konek App Styles (prefix: kc-): chat list. Always dark, like the reference.
+   ============================================================ */
+
+.kc {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  background: #08090a;
+  color: #fbfbfb;
+  font-family: var(--font);
+}
+
+/* Keep the status bar and gesture bar light on this dark screen (light mode would make them dark). */
+.phone[data-ctx="app"]:has(#apps .kc) .status { color: #fff; }
+.phone[data-ctx="app"]:has(#apps .kc) .homebar i { background: #fff; }
+
+/* Header: back chevron, centered title, add-friend and settings icons */
+.kc-top { height: 99px; box-sizing: border-box; padding-top: 53px; }
+.kc-bar { position: relative; height: 41px; display: flex; align-items: center; justify-content: space-between; padding: 0 19px; }
+.kc-title { position: absolute; left: 0; right: 0; top: 0; bottom: 0; margin: 0; display: flex; align-items: center; justify-content: center; font-size: 16px; font-weight: 600; color: #fbfbfb; pointer-events: none; }
+.kc-back, .kc-act { display: flex; align-items: center; color: #d0d7dd; background: none; border: 0; padding: 0; cursor: pointer; }
+.kc-back { width: 44px; height: 41px; margin-left: -14px; padding-left: 14px; }
+.kc-back svg { width: 10px; height: 17px; display: block; }
+.kc-acts { display: flex; align-items: center; gap: 20px; }
+.kc-act svg { display: block; width: 26px; height: 19px; }
+.kc-act:last-child svg { width: 23px; height: 23px; }
+
+/* Chat rows: 52px avatar, name + last message, time on the right */
+.kc-list { height: calc(100% - 99px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding-bottom: 34px; }
+.kc-list::-webkit-scrollbar { display: none; }
+.kc-row { display: flex; align-items: flex-start; gap: 12px; height: 76px; box-sizing: border-box; padding: 12px 16px 0; }
+.kc-av { flex: none; width: 52px; height: 52px; box-sizing: border-box; border-radius: 50%; border: 1px solid #49565e; overflow: hidden; background: #1b2024; }
+.kc-av img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kc-av-none svg { display: block; width: 100%; height: 100%; }
+.kc-main { flex: 1; min-width: 0; padding-top: 2px; }
+.kc-name { font-size: 16px; line-height: 20px; font-weight: 600; color: #fbfaff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-prev { margin-top: 8px; font-size: 14px; line-height: 20px; color: #acb7bf; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kc-time { flex: none; margin-top: 3px; font-size: 13px; line-height: 20px; color: #7c8992; white-space: nowrap; }
+
+/* ----------------------------------------------------------
+   Conversation screen (prefix: kx-). Reuses the .kc-top header.
+   ---------------------------------------------------------- */
+.kc-row { cursor: pointer; }
+.kx { position: relative; width: 100%; height: 100%; box-sizing: border-box; overflow: hidden; background: #08090a; color: #fbfbfb; font-family: var(--font); }
+.phone[data-ctx="app"]:has(#apps .kx) .status { color: #fff; }
+.phone[data-ctx="app"]:has(#apps .kx) .homebar i { background: #fff; }
+.kx .kc-acts { gap: 22px; }
+.kx .kc-act:first-child svg { width: 21px; height: 21px; }
+
+.kx-scroll { position: absolute; top: 99px; bottom: 94px; left: 0; right: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; padding: 0 16px 16px; }
+.kx-scroll::-webkit-scrollbar { display: none; }
+.kx-group { position: relative; padding-left: 40px; margin-top: 16px; }
+.kx-av { position: absolute; left: 0; top: 0; width: 32px; height: 32px; box-sizing: border-box; border-radius: 50%; border: 1px solid #49565e; overflow: hidden; background: #1b2024; }
+.kx-av img, .kx-av svg { display: block; width: 100%; height: 100%; object-fit: cover; }
+.kx-name { height: 21px; margin-bottom: 3px; font-size: 11px; line-height: 21px; color: #acb7bf; }
+
+.kx-quote { box-sizing: border-box; width: fit-content; max-width: 280px; margin-bottom: 8px; padding: 11px 12px 9px; border-radius: 18px; background: #1c103b; }
+.kx-qt { font-size: 12.5px; line-height: 20px; color: #fbfbfb; }
+.kx-qx { margin-top: 8px; font-size: 12.5px; line-height: 20px; color: #b49dff; overflow-wrap: anywhere; }
+
+.kx-line { display: flex; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+.kx-line:last-child { margin-bottom: 0; }
+.kx-bub { box-sizing: border-box; max-width: 220px; padding: 8px 12px; border-radius: 16px; background: #232a30; font-size: 12.5px; line-height: 24px; color: #fbfbfb; overflow-wrap: anywhere; }
+.kx-bub.kx-first { border-top-left-radius: 4px; }
+.kx-side { flex: none; display: flex; flex-direction: column; align-items: flex-start; }
+.kx-time { font-size: 11px; line-height: 15px; color: #7c8992; white-space: nowrap; }
+.kx-line-stk { padding-bottom: 6px; margin-bottom: 0; gap: 0; }
+.kx-stk { flex: none; width: 110px; height: 110px; margin: 0 25px 0 14px; }
+.kx-stk svg, .kx-stk img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.kx-line-stk .kx-time { margin-bottom: -4px; }
+
+/* Reply box: empty field with the sticker icon, and a round send button */
+.kx-compose { position: absolute; left: 0; right: 0; bottom: 0; height: 94px; box-sizing: border-box; display: flex; align-items: flex-start; gap: 12px; padding: 7px 12px 0 16px; border-top: 1px solid #232a30; background: #08090a; }
+.kx-field { flex: 1; min-width: 0; height: 44px; box-sizing: border-box; display: flex; align-items: center; justify-content: flex-end; padding-right: 13px; border: 1px solid #7c8992; border-radius: 14px; color: #7c8992; }
+.kx-field svg { display: block; width: 18px; height: 18px; }
+.kx-send { flex: none; width: 36px; height: 36px; margin-top: 4px; padding: 0; border: 0; border-radius: 50%; background: #49565e; color: #d0d7dd; display: grid; place-items: center; cursor: pointer; }
+.kx-send svg { display: block; width: 17px; height: 19px; }
