@@ -641,8 +641,26 @@ function wireNotificationCenter() {
     if (d) d.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
     if (t) t.textContent = `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}`;
   };
+  // Like iOS: a card shows only while its conversation has unread messages and you have not
+  // dismissed it. Reading the conversation (unread -> 0) removes it; a newer message brings it back.
+  const DISMISS_KEY = 'ncDismissed-v1';
+  const dismissedMap = () => get(DISMISS_KEY, {}) || {};
+  const notifKey = (n) => `${n.unread}|${n.body}`; // changes when a new message arrives
+  const visibleNotifs = () => {
+    const m = dismissedMap();
+    return buildNotifications().filter(n => n.unread > 0 && m[n.id] !== notifKey(n));
+  };
+  const dismissNotif = (id) => {
+    const n = buildNotifications().find(x => String(x.id) === String(id));
+    if (!n) return;
+    const m = dismissedMap();
+    m[n.id] = notifKey(n);
+    set(DISMISS_KEY, m);
+  };
+  const emptyHtml = '<div class="nc-empty">No Notifications</div>';
   const fillList = () => {
-    list.innerHTML = buildNotifications().map(renderLockNotificationCard).join('');
+    const items = visibleNotifs();
+    list.innerHTML = items.length ? items.map(renderLockNotificationCard).join('') : emptyHtml;
     list.style.touchAction = list.scrollHeight > list.clientHeight ? 'pan-y' : 'none';
   };
   const fill = () => { fillClock(); fillList(); };
@@ -661,7 +679,7 @@ function wireNotificationCenter() {
   const begin = (e, from) => {
     if (d || (e.pointerType === 'mouse' && e.button !== 0)) return;
     const r = nc.getBoundingClientRect();
-    d = { id: e.pointerId, from, y0: e.clientY, t0: Date.now(), scale: nc.offsetHeight ? r.height / nc.offsetHeight : 1, dy: 0, dragging: false };
+    d = { id: e.pointerId, from, x0: e.clientX, y0: e.clientY, t0: Date.now(), scale: nc.offsetHeight ? r.height / nc.offsetHeight : 1, dy: 0, dragging: false };
   };
   const move = (e) => {
     if (!d || e.pointerId !== d.id) return;
@@ -669,7 +687,8 @@ function wireNotificationCenter() {
     const dy = (e.clientY - d.y0) / d.scale;
     d.dy = dy;
     if (!d.dragging) {
-      const ok = d.from === 'pull' ? dy > 8 : dy < -8;
+      const dx = (e.clientX - d.x0) / d.scale;
+      const ok = d.from === 'pull' ? dy > 8 : (dy < -8 && Math.abs(dy) > Math.abs(dx));
       if (!ok) return;
       d.dragging = true;
       if (d.from === 'pull') fill();
@@ -704,15 +723,62 @@ function wireNotificationCenter() {
   window.addEventListener('pointercancel', end);
   nc.addEventListener('click', (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
 
-  // Tapping a notification opens its app / conversation
+  // Tapping a notification opens its app / conversation and clears the card
   list.addEventListener('click', (e) => {
     const card = e.target.closest('.notif');
     if (!card) return;
     const n = buildNotifications().find(x => String(x.id) === card.dataset.notifId);
     if (!n || !n.open) return;
+    dismissNotif(n.id);
     hideNC();
     openApp(n.open[0], n.open[1]);
   });
+
+  // Swipe a card to the left to dismiss it (like iOS)
+  let sw = null; // { id, card, x0, y0, t0, dx, scale, on }
+  list.addEventListener('pointerdown', (e) => {
+    const card = e.target.closest('.notif');
+    if (!card || sw || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const r = nc.getBoundingClientRect();
+    sw = { id: e.pointerId, card, x0: e.clientX, y0: e.clientY, t0: Date.now(), dx: 0, scale: nc.offsetHeight ? r.height / nc.offsetHeight : 1, on: false };
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = (e.clientX - sw.x0) / sw.scale;
+    const dy = (e.clientY - sw.y0) / sw.scale;
+    if (!sw.on) {
+      if (!(dx < -10 && Math.abs(dx) > Math.abs(dy) * 1.2)) return;
+      sw.on = true;
+      sw.card.style.transition = 'none';
+      try { sw.card.setPointerCapture(sw.id); } catch (_) { /* not supported */ }
+    }
+    sw.dx = Math.min(0, dx);
+    sw.card.style.transform = `translateX(${sw.dx}px)`;
+  });
+  const swEnd = (e) => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const s = sw;
+    sw = null;
+    if (!s.on) return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    const W = s.card.offsetWidth || 1;
+    const v = s.dx / Math.max(1, Date.now() - s.t0);
+    s.card.style.transition = 'transform 0.22s ease, opacity 0.22s ease';
+    if (-s.dx > W * 0.35 || v < -0.5) {
+      s.card.style.transform = 'translateX(-110%)';
+      s.card.style.opacity = '0';
+      dismissNotif(s.card.dataset.notifId);
+      setTimeout(() => {
+        s.card.remove();
+        if (!list.querySelector('.notif')) list.innerHTML = emptyHtml;
+      }, 230);
+    } else {
+      s.card.style.transform = '';
+    }
+  };
+  window.addEventListener('pointerup', swEnd);
+  window.addEventListener('pointercancel', swEnd);
 }
 
 /**
