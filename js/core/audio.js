@@ -56,7 +56,7 @@ export async function playTone({ freq = 880, dur = 0.08, type = 'sine', gain = 0
  * @returns {Promise<void>}
  */
 export function playClick() {
-  return playTone({ freq: 900, dur: 0.06, gain: 0.06 });
+  return Promise.resolve(); // UI click sound removed (taps, page swipes, gesture bar)
 }
 
 /**
