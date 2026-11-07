@@ -5,7 +5,7 @@
 //   Use:    tap a card to open that app, swipe a card up to remove it, swipe sideways to browse,
 //           tap the background or swipe up again to go home.
 
-import { $, getPhoneContext, showSwitcher, hideSwitcher } from './render.js';
+import { $, getPhoneContext, showSwitcher, hideSwitcher, hideNC } from './render.js';
 import { playClick } from './audio.js';
 import { closeApp, launchFromCard, getForegroundApp } from './app.js';
 
@@ -240,6 +240,8 @@ function wireGesture() {
     const now = performance.now();
     const dist = s.y0 - e.clientY;
     if (dist < FLICK_MIN) return; // a tap: handled by wireHomeBar
+    const ncEl = $('nc');
+    if (ncEl && ncEl.classList.contains('on')) { hideNC(); return; } // swipe up closes the Notification Center first
     // Speed over the last 100 ms (0 when the finger had stopped).
     const recent = s.samples.filter(([t]) => now - t <= 100);
     let v = 0;
