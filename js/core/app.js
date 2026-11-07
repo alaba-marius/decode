@@ -25,7 +25,9 @@ import { notesApp } from '../apps/notes.js';
 import { phoneApp, updatePhoneBadge } from '../apps/phone.js';
 import {
   renderLockNotifications,
-  wireLockNotifications
+  wireLockNotifications,
+  buildNotifications,
+  renderLockNotificationCard
 } from './lock-notifications.js';
 import { showNotificationBanner, hideNotificationBanner, registerNotificationApp } from './notification-banner.js';
 import { wireSwitcher, noteAppOpened, captureApp } from './switcher.js';
@@ -624,36 +626,93 @@ function wireHomeScreen() {
   };
 }
 
-/**
- * Wire notification center pull-down.
- */
 function wireNotificationCenter() {
   const pullZone = $('pullZone');
   const nc = $('nc');
-  if (!pullZone || !nc) return;
+  const list = $('ncList');
+  if (!pullZone || !nc || !list) return;
+  nc.hidden = false; // it is hidden in the HTML; it slides in from above the screen instead
 
-  const cleanup = onPointer(pullZone, {
-    onTap: () => {},
-    onSwipe: (dir, dist) => {
-      if (dir === 'down' && dist > 80) {
-        playClick();
-        showNC();
-      }
-    },
-    tapMaxDist: 9999,
-    tapMaxTime: 9999,
-    swipeMinDist: 50,
-    swipeMaxTime: 9999
+  // Lock-screen look: date + clock on top, then the same notification cards as the lock screen.
+  const fillClock = () => {
+    const now = new Date();
+    const d = $('ncDate');
+    const t = $('ncTime');
+    if (d) d.textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+    if (t) t.textContent = `${now.getHours() % 12 || 12}:${String(now.getMinutes()).padStart(2, '0')}`;
+  };
+  const fillList = () => {
+    list.innerHTML = buildNotifications().map(renderLockNotificationCard).join('');
+    list.style.touchAction = list.scrollHeight > list.clientHeight ? 'pan-y' : 'none';
+  };
+  const fill = () => { fillClock(); fillList(); };
+  setInterval(() => { if (hasClass(nc, 'on')) fillClock(); }, 15000);
+
+  const EASE = 'transform 0.38s cubic-bezier(0.2, 0.9, 0.25, 1)';
+  const settle = (open) => {
+    nc.style.transition = EASE;
+    nc.style.transform = open ? 'translateY(0)' : 'translateY(-100%)';
+    if (open) showNC(); else hideNC();
+    setTimeout(() => { nc.style.transition = ''; nc.style.transform = ''; }, 400);
+  };
+
+  let d = null; // { id, from: 'pull'|'nc', y0, t0, scale, dy, dragging }
+  let suppressClick = false;
+  const begin = (e, from) => {
+    if (d || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    const r = nc.getBoundingClientRect();
+    d = { id: e.pointerId, from, y0: e.clientY, t0: Date.now(), scale: nc.offsetHeight ? r.height / nc.offsetHeight : 1, dy: 0, dragging: false };
+  };
+  const move = (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    const H = nc.offsetHeight || 1;
+    const dy = (e.clientY - d.y0) / d.scale;
+    d.dy = dy;
+    if (!d.dragging) {
+      const ok = d.from === 'pull' ? dy > 8 : dy < -8;
+      if (!ok) return;
+      d.dragging = true;
+      if (d.from === 'pull') fill();
+      nc.style.transition = 'none';
+      try { (d.from === 'pull' ? pullZone : nc).setPointerCapture(d.id); } catch (_) { /* not supported */ }
+    }
+    const pos = d.from === 'pull' ? -H + Math.max(0, Math.min(H, dy)) : Math.max(-H, Math.min(0, dy));
+    nc.style.transform = `translateY(${pos}px)`;
+  };
+  const end = (e) => {
+    if (!d || e.pointerId !== d.id) return;
+    const s = d;
+    d = null;
+    if (!s.dragging) return;
+    suppressClick = true;
+    setTimeout(() => { suppressClick = false; }, 0);
+    const H = nc.offsetHeight || 1;
+    const v = s.dy / Math.max(1, Date.now() - s.t0); // px per ms, + = down
+    if (s.from === 'pull') settle(s.dy > H * 0.25 || (s.dy > 30 && v > 0.5));
+    else settle(!(-s.dy > H * 0.2 || v < -0.5));
+  };
+
+  pullZone.addEventListener('pointerdown', (e) => { if (!hasClass(nc, 'on')) begin(e, 'pull'); });
+  nc.addEventListener('pointerdown', (e) => {
+    if (!hasClass(nc, 'on')) return;
+    // a scrollable list keeps its own scrolling
+    if (list.contains(e.target) && list.scrollHeight > list.clientHeight) return;
+    begin(e, 'nc');
   });
-  cleanupFns.push(cleanup);
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+  nc.addEventListener('click', (e) => { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
 
-  const ncClose = $('ncClose');
-  if (ncClose) {
-    ncClose.addEventListener('click', () => {
-      playClick();
-      hideNC();
-    });
-  }
+  // Tapping a notification opens its app / conversation
+  list.addEventListener('click', (e) => {
+    const card = e.target.closest('.notif');
+    if (!card) return;
+    const n = buildNotifications().find(x => String(x.id) === card.dataset.notifId);
+    if (!n || !n.open) return;
+    hideNC();
+    openApp(n.open[0], n.open[1]);
+  });
 }
 
 /**
@@ -665,6 +724,7 @@ function wireHomeBar() {
 
   const cleanup = onPointer(homebar, {
     onTap: () => {
+      if (hasClass($('nc'), 'on')) { hideNC(); return; } // Notification Center open: the bar just closes it
       const ctx = getPhoneContext();
       const apps = $('apps');
       if (ctx === 'lock') {

@@ -499,3 +499,16 @@
 .widget { height: calc((var(--hw) - 72px) / 2); }
 .grid { top: calc(var(--wt) + (var(--hw) - 72px) / 2 + 38px); }
 .grid-p2 { top: var(--wt); }
+
+/* Notification Center: lock-screen look */
+.phone #nc { padding: 0 4px 34px; }
+#nc .nc-head { display: block; text-align: center; padding: 57px 0 12px; }
+#nc .nc-date { font-size: 16px; font-weight: 600; opacity: 0.9; }
+#nc .nc-time { font-size: 62px; font-weight: 700; line-height: 1.1; letter-spacing: -1.5px; }
+#nc .nc-close { display: none; }
+#nc .nc-list { padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.phone:has(#nc.on) .homebar { z-index: 98; }
+.phone:has(#nc.on) .homebar i { background: #fff; }
+
+/* Keep the phone's rounded corners when the Notification Center is down (backdrop-blur ignores the parent's clipping) */
+@media (min-width: 521px) { #nc { border-radius: 55px; clip-path: inset(0 round 55px); } }
