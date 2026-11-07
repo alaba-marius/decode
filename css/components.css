@@ -485,3 +485,12 @@
 @keyframes popReveal { from { transform: translateX(-28%); } }
 @keyframes sheetIn { from { transform: translateY(100%); } }
 @keyframes sheetOut { to { transform: translateY(100%); } }
+
+/* Home screen page 2 + page dots */
+#widgets, #grid, #grid2 { transition: transform 0.4s cubic-bezier(0.2, 0.9, 0.25, 1), opacity 0.3s; }
+.grid-p2 { top: clamp(44px, 7vh, 66px); transform: translateX(110%); opacity: 0; pointer-events: none; }
+#home[data-page="1"] #widgets, #home[data-page="1"] #grid { transform: translateX(-110%); opacity: 0; pointer-events: none; }
+#home[data-page="1"] .grid-p2 { transform: none; opacity: 1; pointer-events: auto; }
+.pdots { position: absolute; left: 50%; transform: translateX(-50%); bottom: calc(clamp(115px, 15vh, 130px) + 38px); display: flex; gap: 9px; }
+.pdots i { width: 7px; height: 7px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); }
+.pdots i.on { background: #fff; }

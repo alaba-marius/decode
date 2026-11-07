@@ -575,6 +575,9 @@ function wireHomeScreen() {
   });
 
   const hCleanup = onHorizontalSwipe(home, (dir) => {
+    const next = dir === 'left' ? homePage + 1 : homePage - 1;
+    if (next === homePage || next < 0 || next > 1) return;
+    setHomePage(next);
     playClick();
   });
   cleanupFns.push(hCleanup);
@@ -869,6 +872,19 @@ export function setForegroundApp(id) {
  * Populate home screen widgets, grid, dock, and spotlight.
  * Runs once on first transition to home.
  */
+// Home screen paging (0 = first page, 1 = second page)
+let homePage = 0;
+function setHomePage(n) {
+  homePage = Math.max(0, Math.min(1, n));
+  const home = $('home');
+  if (home) home.dataset.page = String(homePage);
+  const pd = $('pageDots');
+  if (pd) {
+    if (!pd.children.length) pd.innerHTML = '<i></i><i></i>';
+    Array.from(pd.children).forEach((d, i) => d.classList.toggle('on', i === homePage));
+  }
+}
+
 async function populateHomeScreen() {
   // Icon map: app ID -> icon asset path
   const iconMap = {
@@ -881,6 +897,8 @@ async function populateHomeScreen() {
     web: 'assets/icons/safari.svg',
     weather: 'assets/icons/weather.svg',
     settings: 'assets/icons/settings.svg',
+    mail: 'assets/icons/mail.svg',
+    tiktok: 'assets/icons/tiktok.svg',
     phone: 'assets/icons/phone.svg',
     messages: 'assets/icons/ios-message.svg',
     konek: 'assets/icons/konek-icon.svg',
@@ -965,9 +983,14 @@ async function populateHomeScreen() {
     { id: 'maps', label: 'Maps' },
     { id: 'clock', label: 'Clock' },
     { id: 'notes', label: 'Notes' },
-    { id: 'web', label: 'Browser' },
+    { id: 'web', label: 'Browser' }
+  ];
+  // Home screen page 2 (Mail and TikTok are icon-only for now: no launcher yet)
+  const page2Order = [
     { id: 'weather', label: 'Weather' },
-    { id: 'settings', label: 'Settings' }
+    { id: 'settings', label: 'Settings' },
+    { id: 'mail', label: 'Mail' },
+    { id: 'tiktok', label: 'TikTok' }
   ];
   if (grid) {
     grid.innerHTML = gridOrder.map(app => `
@@ -978,6 +1001,16 @@ async function populateHomeScreen() {
     `).join('');
   }
 
+  const grid2 = $('grid2');
+  if (grid2) {
+    grid2.innerHTML = page2Order.map(app => `
+      <button class="app-ico" data-app="${app.id}">
+        ${getIconHtml(app.id)}
+        <span class="ico-label">${app.label}</span>
+      </button>
+    `).join('');
+  }
+  setHomePage(homePage);
   // Dock
   const dock = $('dock');
   const dockOrder = [
