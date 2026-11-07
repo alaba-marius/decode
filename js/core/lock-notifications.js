@@ -131,6 +131,7 @@ export function buildNotifications() {
         ago: formatAgo(lastMsg.t),
         time: lastMsg.t.getTime(),
         open: ['messages', c.id],
+        unread: c.unread || 0,
         avatar: c.avatar,
         avatarIcon: c.avatarIcon,
       };
@@ -145,6 +146,7 @@ export function buildNotifications() {
       ago: staticNotif?.ago || '',
       time: lastMsg ? lastMsg.t.getTime() : 0,
       open: staticNotif?.open || ['messages', c.id],
+      unread: c.unread || 0,
       avatar: c.avatar,
       avatarIcon: c.avatarIcon,
     };

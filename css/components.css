@@ -512,3 +512,5 @@
 
 /* Keep the phone's rounded corners when the Notification Center is down (backdrop-blur ignores the parent's clipping) */
 @media (min-width: 521px) { #nc { border-radius: 55px; clip-path: inset(0 round 55px); } }
+
+#nc .nc-empty { color: rgba(255, 255, 255, 0.6); }
