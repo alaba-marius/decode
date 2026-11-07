@@ -213,6 +213,25 @@ export const STORY = {
         { id: 4, name: 'Work Channel', type: 'channel', lastMsg: 'Announcement: Policy update', time: '09:00', unread: 0, avatar: 'work1' },
       ],
     },
+    konek: {
+      title: 'Konek',
+      // Chat list rows, newest first. avatar: an image path, or null for the default silhouette.
+      chats: [
+        {
+          id: 'placeholder', name: 'Placeholder', preview: 'Placeholder last message', time: '10h ago', avatar: null,
+          // Messages from the contact, oldest first. Each is either
+          //   { type: 'sticker', time, src }                       (src: image path, or null for a sample sticker)
+          //   { quote: { title, text } | null, bubbles: [...], time }   (time shows under the last bubble)
+          messages: [
+            { type: 'sticker', time: '8:49 PM', src: null },
+            { quote: { title: 'You replied', text: 'Placeholder quoted message' }, bubbles: ['Placeholder message one'], time: '8:49 PM' },
+            { quote: { title: 'You replied', text: 'A longer placeholder quote' }, bubbles: ['Placeholder reply'], time: '8:50 PM' },
+            { quote: null, bubbles: ['Placeholder text that wraps to two lines'], time: '8:50 PM' },
+            { quote: null, bubbles: ['Placeholder short', 'Placeholder last message'], time: '8:52 PM' },
+          ],
+        },
+      ],
+    },
     momento: {
       feed: [
         { id: 1, user: 'lover', avatar: 'avatar1', time: '2h', image: 'post1', likes: 42, caption: 'Morning coffee ☕', comments: 5 },
