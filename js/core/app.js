@@ -20,6 +20,7 @@ import { weatherApp, updateWeatherWidget } from '../apps/weather.js';
 import { photosApp } from '../apps/photos.js';
 import { calendarApp, updateCalendarWidget, calendarIconSvg } from '../apps/calendar.js';
 import { konekApp } from '../apps/konek.js';
+import { homeApp } from '../apps/home.js';
 import { clockApp } from '../apps/clock.js';
 import { notesApp } from '../apps/notes.js';
 import { phoneApp, updatePhoneBadge } from '../apps/phone.js';
@@ -1084,6 +1085,7 @@ async function populateHomeScreen() {
     phone: 'assets/icons/phone.svg',
     messages: 'assets/icons/ios-message.svg',
     konek: 'assets/icons/konek-icon.svg',
+    homekit: 'assets/icons/home.svg',
     music: 'assets/icons/apple-music.svg'
   };
 
@@ -1172,7 +1174,8 @@ async function populateHomeScreen() {
     { id: 'weather', label: 'Weather' },
     { id: 'settings', label: 'Settings' },
     { id: 'mail', label: 'Mail' },
-    { id: 'tiktok', label: 'TikTok' }
+    { id: 'tiktok', label: 'TikTok' },
+    { id: 'homekit', label: 'Home' }
   ];
   if (grid) {
     grid.innerHTML = gridOrder.map(app => `
@@ -1245,7 +1248,7 @@ function openTarget(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (getPhoneContext() !== 'home') return;
-  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp, weather: weatherApp, photos: photosApp, calendar: calendarApp, konek: konekApp };
+  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp, weather: weatherApp, photos: photosApp, calendar: calendarApp, konek: konekApp, homekit: homeApp };
   const launcher = launchers[appName];
   if (!launcher) return;
   setForegroundApp(appName);

@@ -213,6 +213,32 @@ export const STORY = {
         { id: 4, name: 'Work Channel', type: 'channel', lastMsg: 'Announcement: Policy update', time: '09:00', unread: 0, avatar: 'work1' },
       ],
     },
+    // Apple Home app (js/apps/home.js). All values below are PLACEHOLDERS: edit them to match the story.
+    home: {
+      name: 'Home',
+      thermostat: { name: 'Thermostat', room: 'Living Room', temp: 16, target: 16, mode: 'Cooling', humidity: 41 },
+      camera: {
+        name: 'Living Room Camera',
+        room: 'Living Room',
+        liveShadow: true, // true = the silhouette also drifts through the LIVE picture every few seconds
+        // shadowAt/shadowDur are in seconds inside the clip; shadowAt: null = no shadow in that clip
+        clips: [
+          { id: 'c1', label: 'Person Detected', time: '3:12 AM', length: 8, shadowAt: 2.5, shadowDur: 3.2 },
+          { id: 'c2', label: 'Motion Detected', time: '1:47 AM', length: 8, shadowAt: null },
+        ],
+      },
+      devices: [
+        { id: 'door', type: 'lock', name: 'Front Door', room: 'Entrance', state: 'Unlocked' },
+        { id: 'lights', type: 'light', name: 'Ceiling Light', room: 'Living Room', state: 'Off' },
+        { id: 'motion', type: 'motion', name: 'Motion Sensor', room: 'Living Room', state: 'Motion Detected' },
+      ],
+      activity: [
+        { time: '3:12 AM', text: 'Living Room Camera detected a person', clip: 'c1' },
+        { time: '3:02 AM', text: 'Front Door was unlocked' },
+        { time: '1:47 AM', text: 'Living Room Camera detected motion', clip: 'c2' },
+        { time: '11:40 PM', text: 'Thermostat set to 16°' },
+      ],
+    },
     konek: {
       title: 'Konek',
       // Chat list rows, newest first. avatar: an image path, or null for the default silhouette.

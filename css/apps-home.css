@@ -1,0 +1,125 @@
+/* ============================================================
+   Apple Home app styles (prefix: hm-). Follows the phone's light/dark theme.
+   The camera picture is a drawn placeholder room (ROOM in js/apps/home.js);
+   to use a real picture later, replace the <svg class="hm-room"> with an <img class="hm-room">.
+   ============================================================ */
+
+.hm { position: relative; width: 100%; height: 100%; overflow: hidden; background: var(--bg2); color: var(--label); font-family: var(--font); }
+.hm button { font-family: inherit; color: inherit; }
+.hm-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; box-sizing: border-box; padding: 56px 16px 40px; }
+.hm-scroll::-webkit-scrollbar { display: none; }
+
+.hm-top { display: flex; align-items: center; justify-content: space-between; height: 44px; }
+.hm-title { margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.4px; }
+.hm-btns { display: flex; gap: 10px; }
+.hm-rb { width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--cell); color: var(--blue); cursor: pointer; }
+.hm-rb svg { width: 19px; height: 19px; display: block; }
+
+.hm-chips { display: flex; gap: 8px; margin: 12px -16px 0; padding: 0 16px; overflow-x: auto; scrollbar-width: none; }
+.hm-chips::-webkit-scrollbar { display: none; }
+.hm-chip { flex: none; display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 13px 0 10px; border-radius: 18px; background: var(--cell); font-size: 13px; white-space: nowrap; }
+.hm-chip svg { width: 17px; height: 17px; flex: none; color: var(--label2); }
+.hm-chip b { font-weight: 600; }
+.hm-chip i { font-style: normal; color: var(--label2); }
+.hm-chip.c-cool svg { color: #32aaff; }
+.hm-chip.c-warn svg { color: var(--orange); }
+
+.hm-sec { margin: 22px 2px 10px; font-size: 19px; font-weight: 700; }
+
+/* Camera tile on the home screen */
+.hm-camtile { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; padding: 0; border: 0; border-radius: 22px; overflow: hidden; background: #000; cursor: pointer; text-align: left; }
+.hm-camname { position: absolute; left: 12px; bottom: 10px; font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7); }
+.hm-live { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 5px; padding: 3px 9px 3px 7px; border-radius: 10px; background: rgba(0, 0, 0, 0.45); font-size: 11px; font-weight: 600; color: #fff; }
+.hm-live i, .hm-mode i { width: 6px; height: 6px; border-radius: 50%; background: #ff453a; }
+
+/* CCTV picture (always dark, night-camera look) */
+.hm-feed { position: relative; width: 100%; height: 100%; overflow: hidden; background: #111513; filter: grayscale(0.55) contrast(1.05); }
+.hm-room { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hm-shadow { position: absolute; left: 74%; bottom: 12%; height: 62%; width: auto; transform: translateX(-50%); fill: #030404; opacity: 0; filter: blur(2.2px); pointer-events: none; }
+.hm-scan { position: absolute; inset: 0; background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.16) 0 1px, transparent 1px 3px); mix-blend-mode: multiply; pointer-events: none; }
+.hm-vig { position: absolute; inset: 0; background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.55) 100%); pointer-events: none; }
+.hm-ts { position: absolute; left: 10px; top: 8px; font: 600 9.5px/1 ui-monospace, Menlo, Consolas, monospace; color: rgba(220, 255, 235, 0.85); letter-spacing: 0.4px; }
+.hm-tag { position: absolute; right: 10px; top: 8px; font: 600 9.5px/1 ui-monospace, Menlo, Consolas, monospace; color: rgba(220, 255, 235, 0.85); text-transform: uppercase; }
+.hm-camtile .hm-ts, .hm-camtile .hm-tag { font-size: 8.5px; }
+
+/* Accessory tiles */
+.hm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hm-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; height: 104px; padding: 12px 14px; border: 0; border-radius: 22px; background: rgba(255, 255, 255, 0.55); text-align: left; cursor: pointer; }
+:root[data-theme="dark"] .hm-tile { background: rgba(255, 255, 255, 0.1); }
+.hm-tile.on { background: var(--cell); }
+.hm-tic { width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--fill); color: var(--label2); }
+.hm-tic svg { width: 19px; height: 19px; display: block; }
+.hm-tile.on .hm-tic { background: #32aaff; color: #fff; }
+.t-light.on .hm-tic { background: #ffbf2e; }
+.hm-tile.warn .hm-tic { background: var(--orange); color: #fff; }
+.hm-tn { margin-top: auto; font-size: 14px; font-weight: 600; line-height: 17px; }
+.hm-ts2 { font-size: 12.5px; line-height: 16px; color: var(--label2); }
+.hm-tr { display: none; }
+
+/* Activity list */
+.hm-card { border-radius: 22px; background: var(--cell); overflow: hidden; }
+.hm-act { display: flex; align-items: center; gap: 12px; padding: 13px 16px; border-top: 0.5px solid var(--sep); font-size: 14px; }
+.hm-act:first-child { border-top: 0; }
+.hm-at { flex: none; width: 66px; font-size: 12.5px; font-weight: 600; color: var(--label2); }
+.hm-atx { flex: 1; min-width: 0; line-height: 18px; }
+.hm-play { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--fill); display: flex; align-items: center; justify-content: center; color: var(--blue); }
+.hm-play svg { width: 11px; height: 11px; display: block; margin-left: 1px; }
+.hm-act.has-clip { cursor: pointer; }
+.hm-empty { padding: 18px; text-align: center; color: var(--label2); font-size: 14px; }
+
+/* Thermostat sheet */
+.hm-sheet-wrap { position: absolute; inset: 0; z-index: 5; }
+.hm-sheet-wrap[hidden] { display: none; }
+.hm-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.4); animation: hmFade 0.25s ease both; }
+.hm-sheet { position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 22px 20px 44px; border-radius: 30px 30px 0 0; background: var(--bg); animation: hmUp 0.35s cubic-bezier(0.2, 0.9, 0.25, 1) both; }
+@keyframes hmUp { from { transform: translateY(100%); } }
+@keyframes hmFade { from { opacity: 0; } }
+.hm-sh-head { display: flex; align-items: flex-start; justify-content: space-between; }
+.hm-sh-t { font-size: 20px; font-weight: 700; }
+.hm-sh-s { margin-top: 2px; font-size: 13px; color: var(--label2); }
+.hm-x { width: 32px; height: 32px; border-radius: 50%; border: 0; padding: 0; background: var(--fill); color: var(--label2); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.hm-x svg { width: 14px; height: 14px; display: block; }
+.hm-dial { position: relative; width: 250px; height: 250px; margin: 6px auto 0; }
+.hm-dial svg { width: 100%; height: 100%; display: block; }
+.hm-arc-bg, .hm-arc { fill: none; stroke-width: 22; stroke-linecap: round; }
+.hm-arc-bg { stroke: var(--fill); }
+.hm-arc { stroke: #32aaff; transition: stroke-dashoffset 0.35s ease; }
+.hm-dial-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: 6px; }
+.hm-dial-n { font-size: 60px; font-weight: 300; letter-spacing: -1px; }
+.hm-dial-m { margin-top: 2px; font-size: 14px; color: var(--label2); }
+.hm-pm { position: absolute; bottom: 6px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--fill); font-size: 26px; line-height: 1; cursor: pointer; }
+.hm-minus { left: 28px; } .hm-plus { right: 28px; }
+.hm-seg { display: flex; margin: 18px 0 0; padding: 3px; border-radius: 12px; background: var(--fill); }
+.hm-seg span { flex: 1; text-align: center; padding: 7px 0; border-radius: 9px; font-size: 13px; font-weight: 500; color: var(--label2); }
+.hm-seg span.on { background: var(--cell); color: var(--label); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15); }
+.hm-stats { display: flex; gap: 10px; margin-top: 14px; }
+.hm-stats div { flex: 1; padding: 11px 14px; border-radius: 16px; background: var(--bg2); }
+.hm-stats b { display: block; font-size: 12px; font-weight: 500; color: var(--label2); }
+.hm-stats span { font-size: 20px; font-weight: 600; }
+
+/* Camera screen */
+.hm-camscreen { height: 100%; overflow-y: auto; box-sizing: border-box; padding: 53px 0 40px; scrollbar-width: none; }
+.hm-camscreen::-webkit-scrollbar { display: none; }
+.hm-cbar { height: 41px; display: flex; align-items: center; padding: 0 16px; }
+.hm-back { display: flex; align-items: center; gap: 6px; border: 0; background: none; padding: 0; color: var(--blue); font-size: 17px; cursor: pointer; }
+.hm-back svg { width: 10px; height: 17px; display: block; }
+.hm-ctitle { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px 12px; font-size: 22px; font-weight: 700; }
+.hm-mode { flex: none; white-space: nowrap; display: flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 4px 10px 4px 8px; border-radius: 11px; background: var(--fill); }
+.hm-mode.rec i { background: var(--label2); }
+.hm-player { width: 100%; aspect-ratio: 4 / 3; background: #000; }
+.hm-player .hm-ts, .hm-player .hm-tag { font-size: 10.5px; }
+.hm-ctrl { display: flex; align-items: center; gap: 10px; padding: 12px 16px 0; }
+.hm-ctrl[hidden] { display: none; }
+.hm-pp { flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; padding: 0; background: var(--cell); color: var(--label); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.hm-pp svg { width: 16px; height: 16px; display: block; }
+.hm-scrub { flex: 1; min-width: 0; accent-color: var(--blue); }
+.hm-golive { flex: none; border: 0; border-radius: 15px; padding: 7px 13px; background: var(--blue); color: #fff; font-size: 13px; font-weight: 600; cursor: pointer; }
+.hm-camscreen .hm-sec { margin-left: 18px; }
+.hm-clips { padding: 0 16px; display: flex; flex-direction: column; gap: 10px; }
+.hm-clip { display: flex; align-items: center; gap: 12px; padding: 8px; border: 0; border-radius: 18px; background: var(--cell); text-align: left; cursor: pointer; }
+.hm-clip-th { position: relative; flex: none; width: 96px; height: 60px; border-radius: 12px; overflow: hidden; background: #111; filter: grayscale(0.6); }
+.hm-clip-th .hm-room { width: 100%; height: 100%; }
+.hm-clip-pl { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.25); color: #fff; }
+.hm-clip-pl svg { width: 18px; height: 18px; display: block; }
+.hm-clip-i b { display: block; font-size: 15px; font-weight: 600; }
+.hm-clip-i i { font-style: normal; font-size: 13px; color: var(--label2); }
