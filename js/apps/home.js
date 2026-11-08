@@ -30,18 +30,9 @@ const PHOTO = 'assets/images/cctv-living-room.png';
 let shadowN = 0;
 
 function shadowSvg() {
-  const u = 'hmS' + (++shadowN);
-  const body = '<ellipse cx="0" cy="-229" rx="17" ry="21"/><rect x="-8" y="-212" width="16" height="16"/>'
-    + '<path d="M-44 -190Q0 -214 44 -190L38 -104H-38Z"/>'
-    + '<rect x="-53" y="-188" width="13" height="96" rx="6"/><rect x="40" y="-188" width="13" height="96" rx="6"/>'
-    + '<path d="M-34 -108H-2L-7 0H-29Z"/><path d="M2 -108H34L29 0H7Z"/>';
-  return `<svg class="hm-shadow" viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
-    <defs>
-      <clipPath id="${u}c"><polygon points="342,98 500,72 522,382 402,432"/></clipPath>
-      <filter id="${u}f" x="-60%" y="-30%" width="220%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="16" result="d"/><feGaussianBlur in="d" stdDeviation="3.6"/></filter>
-    </defs>
-    <g clip-path="url(#${u}c)"><g class="hm-fig" style="opacity:0"><g filter="url(#${u}f)" fill="#020303"><g opacity="0.3" transform="translate(-12 0)">${body}</g><g opacity="0.86">${body}</g></g></g></g>
-  </svg>`;
+  // The walking shadow is a sprite sheet (7 frames side by side) cut from the reference footage, placed over the
+  // doorway and the wall beside it. The element sits in photo coordinates inside .hm-stage (see css/apps-home.css).
+  return '<div class="hm-shadow"></div>';
 }
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -238,16 +229,17 @@ function wireCamera(root) {
   goLive();
 }
 
-// Shadow position: slips in at the doorway and crosses the room, then fades.
+const SHADOW_FRAMES = 7; // frames in assets/images/shadow-walk.png
+
+// Shadow position: p = 0..1 over the walk. It steps through the sprite frames (a low frame rate on purpose, like
+// security-camera footage) and fades in and out at the ends.
 function setShadow(feed, p) {
-  const fig = q('.hm-fig', feed);
-  if (!fig) return;
-  if (p == null || p < 0 || p > 1) { fig.style.opacity = '0'; return; }
-  const fade = Math.min(1, p * 7, (1 - p) * 2.6);
-  const bob = Math.sin(p * 22) * 2.2;
-  const x = 352 + p * 140;
-  fig.setAttribute('transform', `translate(${x.toFixed(1)} ${(404 + bob).toFixed(1)}) rotate(${(Math.sin(p * 11) * 1.2).toFixed(2)})`);
-  fig.style.opacity = String(fade);
+  const el = q('.hm-shadow', feed);
+  if (!el) return;
+  if (p == null || p < 0 || p > 1) { el.style.opacity = '0'; return; }
+  const k = Math.min(SHADOW_FRAMES - 1, Math.floor(p * SHADOW_FRAMES));
+  el.style.backgroundPosition = ((k / (SHADOW_FRAMES - 1)) * 100).toFixed(2) + '% 0';
+  el.style.opacity = String(Math.min(1, p * 8, (1 - p) * 8));
 }
 
 function tickFeeds(root, onFrame) {
@@ -277,7 +269,7 @@ function goLive() {
   tickFeeds(root, (t) => {
     // the shadow crosses the doorway once (about 1.5 seconds after the live feed opens), then never again
     if (cam.liveShadow && !liveShadowDone) {
-      const p = ((t - start) / 1000 - 1.5) / 3.2;
+      const p = ((t - start) / 1000 - 1.5) / 1.4;
       if (p > 1) { liveShadowDone = true; setShadow(feed, null); } else setShadow(feed, p);
     } else setShadow(feed, null);
   });
