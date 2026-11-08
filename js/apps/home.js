@@ -25,26 +25,24 @@ const I = {
   replay: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.6h4.6"/></svg>',
 };
 
-// Placeholder CCTV room (swap for a real picture later: see the note in apps-home.css)
-const ROOM = `<svg class="hm-room" viewBox="0 0 320 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-  <defs>
-    <linearGradient id="hmWall" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#34403b"/><stop offset="1" stop-color="#252c29"/></linearGradient>
-    <linearGradient id="hmFloor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#202623"/><stop offset="1" stop-color="#141816"/></linearGradient>
-    <linearGradient id="hmDoor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b6e65"/><stop offset="1" stop-color="#3f4e47"/></linearGradient>
-    <radialGradient id="hmGlow" cx="0.5" cy="0.2" r="0.8"><stop offset="0" stop-color="#7d9488" stop-opacity=".45"/><stop offset="1" stop-color="#7d9488" stop-opacity="0"/></radialGradient>
-  </defs>
-  <rect width="320" height="240" fill="url(#hmWall)"/>
-  <polygon points="0,150 320,150 320,240 0,240" fill="url(#hmFloor)"/>
-  <rect y="146" width="320" height="6" fill="#1a1f1c"/>
-  <rect x="150" y="40" width="54" height="50" rx="2" fill="#41524a"/><path d="M177 40v50M150 65h54" stroke="#222925" stroke-width="3"/>
-  <rect x="222" y="34" width="62" height="114" fill="#222925"/><rect x="227" y="39" width="52" height="109" fill="url(#hmDoor)"/>
-  <rect x="14" y="104" width="118" height="46" rx="10" fill="#171b19"/><rect x="14" y="88" width="118" height="30" rx="12" fill="#1c211f"/><rect x="22" y="146" width="6" height="8" fill="#0f1211"/><rect x="118" y="146" width="6" height="8" fill="#0f1211"/>
-  <rect x="150" y="128" width="46" height="22" rx="3" fill="#191d1b"/>
-  <polygon points="227,148 279,148 300,240 200,240" fill="#7d9488" opacity=".10"/>
-  <rect width="320" height="240" fill="url(#hmGlow)"/>
-</svg>`;
+const PHOTO = 'assets/images/cctv-living-room.png';
 
-const SHADOW = '<svg class="hm-shadow" viewBox="0 0 60 150" aria-hidden="true"><circle cx="30" cy="17" r="12.5"/><path d="M11 150V62c0-14 8-25 19-25s19 11 19 25v88z"/></svg>';
+let shadowN = 0;
+
+function shadowSvg() {
+  const u = 'hmS' + (++shadowN);
+  const body = '<ellipse cx="0" cy="-229" rx="17" ry="21"/><rect x="-8" y="-212" width="16" height="16"/>'
+    + '<path d="M-44 -190Q0 -214 44 -190L38 -104H-38Z"/>'
+    + '<rect x="-53" y="-188" width="13" height="96" rx="6"/><rect x="40" y="-188" width="13" height="96" rx="6"/>'
+    + '<path d="M-34 -108H-2L-7 0H-29Z"/><path d="M2 -108H34L29 0H7Z"/>';
+  return `<svg class="hm-shadow" viewBox="0 0 1672 941" preserveAspectRatio="none" aria-hidden="true">
+    <defs>
+      <clipPath id="${u}c"><polygon points="342,98 500,72 522,382 402,432"/></clipPath>
+      <filter id="${u}f" x="-60%" y="-30%" width="220%" height="160%"><feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="16" result="d"/><feGaussianBlur in="d" stdDeviation="3.6"/></filter>
+    </defs>
+    <g clip-path="url(#${u}c)"><g class="hm-fig" style="opacity:0"><g filter="url(#${u}f)" fill="#020303"><g opacity="0.3" transform="translate(-12 0)">${body}</g><g opacity="0.86">${body}</g></g></g></g>
+  </svg>`;
+}
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const pad = (n) => String(n).padStart(2, '0');
@@ -55,8 +53,8 @@ function stamp(d, offsetSec = 0) {
   return `${MON[t.getMonth()]} ${pad(t.getDate())} ${t.getFullYear()}  ${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}`;
 }
 
-function feedHtml(camName) {
-  return `<div class="hm-feed">${ROOM}${SHADOW}<div class="hm-scan"></div><div class="hm-vig"></div><span class="hm-ts"></span><span class="hm-tag">${esc(camName)}</span></div>`;
+function feedHtml(camName, lit) {
+  return `<div class="hm-feed${lit ? ' lit' : ''}"><div class="hm-stage"><img class="hm-photo" src="${PHOTO}" alt="">${shadowSvg()}</div><div class="hm-glow"></div><div class="hm-scan"></div><div class="hm-vig"></div><span class="hm-ts"></span><span class="hm-tag">${esc(camName)}</span></div>`;
 }
 
 /* ---------- App entry ---------- */
@@ -124,7 +122,7 @@ function mainHtml() {
         <span class="hm-chip">${I.bulb}<b>Lights</b><i id="hmChipLights">${lights}</i></span>
       </div>
       <h2 class="hm-sec">Cameras</h2>
-      <button class="hm-camtile" data-open="camera">${feedHtml(cam.room || 'Camera')}<span class="hm-live"><i></i>Live</span><span class="hm-camname">${esc(cam.name || 'Camera')}</span></button>
+      <button class="hm-camtile" data-open="camera">${feedHtml(cam.room || 'Camera', lightsOn)}<span class="hm-live"><i></i>Live</span><span class="hm-camname">${esc(cam.name || 'Camera')}</span></button>
       <h2 class="hm-sec">Favorite Accessories</h2>
       <div class="hm-grid">${devices.map(tileHtml).join('')}</div>
       <h2 class="hm-sec">Recent Activity</h2>
@@ -134,7 +132,20 @@ function mainHtml() {
 }
 
 function wireMain(root) {
+  dragScroll(q('.hm-chips', root));
   tickFeeds(root, null);
+}
+
+// Mouse drag scrolling for the chip row (touch screens already scroll it by swiping).
+function dragScroll(el) {
+  if (!el) return;
+  let down = false, x0 = 0, s0 = 0;
+  el.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') return; down = true; x0 = e.clientX; s0 = el.scrollLeft; });
+  el.addEventListener('pointermove', (e) => { if (down) el.scrollLeft = s0 - (e.clientX - x0); });
+  const end = () => { down = false; };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointerleave', end);
+  el.addEventListener('pointercancel', end);
 }
 
 // One delegated click handler on #hm (added once in homeApp); it only reacts on the main screen.
@@ -152,6 +163,8 @@ function onMainClick(e) {
   if (d && d.type === 'light') {
     lightsOn = !lightsOn;
     tile.classList.toggle('on', lightsOn);
+    const camFeed = q('.hm-camtile .hm-feed', h('hm'));
+    if (camFeed) camFeed.classList.toggle('lit', lightsOn); // the room looks lit on the camera picture
     q('.hm-ts2', tile).textContent = lightsOn ? 'On' : 'Off';
     const chip = h('hmChipLights');
     if (chip) chip.textContent = lightsOn ? 'On' : 'Off';
@@ -206,12 +219,12 @@ function openThermostat() {
 
 function cameraHtml() {
   const cam = cfg.camera || {};
-  const clips = (cam.clips || []).map((c) => `<button class="hm-clip" data-clip="${esc(c.id)}"><span class="hm-clip-th">${ROOM}<span class="hm-clip-pl">${I.play}</span></span><span class="hm-clip-i"><b>${esc(c.label)}</b><i>${esc(c.time)}</i></span></button>`).join('');
+  const clips = (cam.clips || []).map((c) => `<button class="hm-clip" data-clip="${esc(c.id)}"><span class="hm-clip-th"><img class="hm-thumb" src="${PHOTO}" alt=""><span class="hm-clip-pl">${I.play}</span></span><span class="hm-clip-i"><b>${esc(c.label)}</b><i>${esc(c.time)}</i></span></button>`).join('');
   return `
     <div class="hm-camscreen">
       <div class="hm-cbar"><button class="hm-back" aria-label="Back">${I.back}<span>${esc(cfg.name || 'Home')}</span></button></div>
       <div class="hm-ctitle">${esc(cam.name || 'Camera')}<span id="hmMode2" class="hm-mode"><i></i>Live</span></div>
-      <div class="hm-player" id="hmPlayer">${feedHtml(cam.room || 'Camera')}</div>
+      <div class="hm-player" id="hmPlayer">${feedHtml(cam.room || 'Camera', lightsOn)}</div>
       <div class="hm-ctrl" id="hmCtrl" hidden><button class="hm-pp" id="hmPP" aria-label="Play">${I.pause}</button><input id="hmScrub" class="hm-scrub" type="range" min="0" max="100" step="1" value="0"><button class="hm-golive" id="hmLive">Live</button></div>
       <h2 class="hm-sec">Recordings</h2>
       <div class="hm-clips">${clips}</div>
@@ -227,13 +240,14 @@ function wireCamera(root) {
 
 // Shadow position: slips in at the doorway and crosses the room, then fades.
 function setShadow(feed, p) {
-  const sh = q('.hm-shadow', feed);
-  if (!sh) return;
-  if (p == null || p < 0 || p > 1) { sh.style.opacity = '0'; return; }
-  const fade = Math.min(1, p * 5, (1 - p) * 5);
-  sh.style.opacity = String(0.82 * fade);
-  sh.style.left = (74 - p * 52) + '%';
-  sh.style.transform = `translateX(-50%) skewX(${(0.5 - p) * 6}deg)`;
+  const fig = q('.hm-fig', feed);
+  if (!fig) return;
+  if (p == null || p < 0 || p > 1) { fig.style.opacity = '0'; return; }
+  const fade = Math.min(1, p * 7, (1 - p) * 2.6);
+  const bob = Math.sin(p * 22) * 2.2;
+  const x = 352 + p * 140;
+  fig.setAttribute('transform', `translate(${x.toFixed(1)} ${(404 + bob).toFixed(1)}) rotate(${(Math.sin(p * 11) * 1.2).toFixed(2)})`);
+  fig.style.opacity = String(fade);
 }
 
 function tickFeeds(root, onFrame) {
@@ -246,6 +260,8 @@ function tickFeeds(root, onFrame) {
   rafId = requestAnimationFrame(loop);
 }
 
+let liveShadowDone = false; // the live shadow plays only once
+
 function goLive() {
   const root = h('hm');
   const feed = q('.hm-player .hm-feed', root);
@@ -255,12 +271,15 @@ function goLive() {
   const mode = q('#hmMode2', root);
   mode.className = 'hm-mode'; mode.innerHTML = '<i></i>Live';
   const tsEl = q('.hm-ts', feed); delete tsEl.dataset.fixed;
+  feed.classList.toggle('lit', lightsOn);
   const cam = cfg.camera || {};
   const start = performance.now();
   tickFeeds(root, (t) => {
-    // optional: the shadow also drifts through the live picture every 16 seconds
-    if (cam.liveShadow) setShadow(feed, (((t - start) / 1000) % 16 - 2) / 3);
-    else setShadow(feed, null);
+    // the shadow crosses the doorway once (about 1.5 seconds after the live feed opens), then never again
+    if (cam.liveShadow && !liveShadowDone) {
+      const p = ((t - start) / 1000 - 1.5) / 3.2;
+      if (p > 1) { liveShadowDone = true; setShadow(feed, null); } else setShadow(feed, p);
+    } else setShadow(feed, null);
   });
 }
 
@@ -271,6 +290,7 @@ function playClip(id) {
   const feed = root && q('.hm-player .hm-feed', root);
   if (!clip || !feed) return;
   cancelAnimationFrame(rafId);
+  feed.classList.remove('lit'); // recordings are always the night picture
   const ctrl = q('#hmCtrl', root); ctrl.hidden = false;
   const mode = q('#hmMode2', root); mode.className = 'hm-mode rec'; mode.innerHTML = 'Recorded';
   const scrub = q('#hmScrub', root), pp = q('#hmPP', root), ts = q('.hm-ts', feed);
