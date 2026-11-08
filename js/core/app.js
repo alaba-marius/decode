@@ -21,6 +21,7 @@ import { photosApp } from '../apps/photos.js';
 import { calendarApp, updateCalendarWidget, calendarIconSvg } from '../apps/calendar.js';
 import { konekApp } from '../apps/konek.js';
 import { homeApp } from '../apps/home.js';
+import { safariApp } from '../apps/safari.js';
 import { clockApp } from '../apps/clock.js';
 import { notesApp } from '../apps/notes.js';
 import { phoneApp, updatePhoneBadge } from '../apps/phone.js';
@@ -1253,7 +1254,7 @@ function openTarget(appName, arg) {
   const apps = $('apps');
   if (!apps) return;
   if (getPhoneContext() !== 'home') return;
-  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp, weather: weatherApp, photos: photosApp, calendar: calendarApp, konek: konekApp, homekit: homeApp };
+  const launchers = { settings: settingsApp, messages: messagesApp, clock: clockApp, notes: notesApp, phone: phoneApp, weather: weatherApp, photos: photosApp, calendar: calendarApp, konek: konekApp, homekit: homeApp, web: safariApp };
   const launcher = launchers[appName];
   if (!launcher) return;
   setForegroundApp(appName);
