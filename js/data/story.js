@@ -223,7 +223,7 @@ export const STORY = {
         liveShadow: true, // true = the silhouette also drifts through the LIVE picture every few seconds
         // shadowAt/shadowDur are in seconds inside the clip; shadowAt: null = no shadow in that clip
         clips: [
-          { id: 'c1', label: 'Person Detected', time: '3:12 AM', length: 8, shadowAt: 2.5, shadowDur: 1.4 },
+          { id: 'c1', label: 'Person Detected', time: '3:12 AM', length: 8, shadowAt: 2.5, shadowDur: 1.9 },
           { id: 'c2', label: 'Motion Detected', time: '1:47 AM', length: 8, shadowAt: null },
         ],
       },
