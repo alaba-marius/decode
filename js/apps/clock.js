@@ -7,6 +7,7 @@ import { get, set } from '../core/storage.js';
 import { playClick } from '../core/audio.js';
 import { STORY } from '../data/story.js';
 import { setForegroundApp, getForegroundApp } from '../core/app.js';
+import { showStopwatch, showTimer, stopExtra } from './clock-extra.js';
 
 const ALARMS_KEY = 'clock-alarms'; // stored as 'drb:clock-alarms'
 
@@ -136,10 +137,15 @@ function setTab(tab) {
   });
   const navTitle = q('.clk-nav-t');
   if (navTitle) navTitle.textContent = tab === 'world' ? 'World Clock' : 'Alarms';
+  const content = q('.clk-view-content');
+  if (content) content.classList.toggle('clk-bare', tab === 'stopwatch' || tab === 'timer');
+  stopExtra();
   const scroll = q('.clk-scroll');
   if (scroll) scroll.scrollTop = 0;
   if (navTitle) navTitle.style.opacity = '0';
   if (tab === 'world') renderWorldClock();
+  else if (tab === 'stopwatch') showStopwatch(scroll);
+  else if (tab === 'timer') showTimer(scroll);
   else renderAlarms();
 }
 
@@ -218,6 +224,14 @@ export function clockApp() {
           <button class="clk-tab on" data-t="alarm" aria-label="Alarms">
             <svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15zM10 20.5a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"></path></svg>
             <span>Alarms</span>
+          </button>
+          <button class="clk-tab" data-t="stopwatch" aria-label="Stopwatch">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 13.5V9.5M10 3h4M12 3v3M18.2 7.3l1.4-1.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+            <span>Stopwatch</span>
+          </button>
+          <button class="clk-tab" data-t="timer" aria-label="Timers">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"></circle><path d="M12 12V6.5M12 12l4.2 2.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"></path></svg>
+            <span>Timers</span>
           </button>
         </nav>
       </div>

@@ -1,0 +1,45 @@
+/* Clock app: Stopwatch and Timer tabs (prefix: clk-). Loaded after css/apps-clock.css. */
+
+/* These two tabs have no title, so the top bar text and the + button are hidden */
+.clk-bare .clk-nav-t, .clk-bare .clk-nav-r { visibility: hidden; }
+.clk-bare .clk-scroll { overflow: hidden; }
+
+.clk-pane { position: absolute; left: 0; right: 0; top: 95px; bottom: 84px; display: flex; flex-direction: column; }
+
+/* Stopwatch */
+.clk-sw-time { flex: none; margin-top: 24px; text-align: center; font-size: 70px; font-weight: 200; letter-spacing: -1px; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.clk-sw-btns { flex: none; display: flex; justify-content: space-between; padding: 26px 28px 22px; }
+.clk-rb { width: 84px; height: 84px; border-radius: 50%; border: 0; padding: 0; font-family: inherit; font-size: 17px; cursor: pointer; outline: 1.5px solid var(--rc, var(--fill2)); outline-offset: 3px; background: var(--rb, var(--fill)); color: var(--rt, var(--label)); }
+.clk-rb.green { --rb: rgba(52, 199, 89, 0.2); --rc: rgba(52, 199, 89, 0.4); --rt: var(--green); }
+.clk-rb.red { --rb: rgba(255, 59, 48, 0.2); --rc: rgba(255, 59, 48, 0.4); --rt: var(--red); }
+.clk-rb.orange { --rb: rgba(255, 149, 0, 0.2); --rc: rgba(255, 149, 0, 0.4); --rt: var(--orange); }
+.clk-rb.dis { opacity: 0.45; cursor: default; }
+.clk-rb:active { opacity: 0.7; }
+.clk-laps { flex: 1; overflow-y: auto; border-top: 0.5px solid var(--sep); padding: 0 20px; scrollbar-width: none; }
+.clk-laps::-webkit-scrollbar { display: none; }
+.clk-lap { display: flex; justify-content: space-between; padding: 13px 0; border-bottom: 0.5px solid var(--sep); font-size: 17px; font-variant-numeric: tabular-nums; }
+.clk-lap.best { color: var(--green); }
+.clk-lap.worst { color: var(--red); }
+
+/* Timer picker */
+.clk-pk { position: relative; flex: none; display: flex; height: 170px; margin: 28px 16px 0; }
+.clk-pk-band { position: absolute; left: 0; right: 0; top: 68px; height: 34px; border-radius: 9px; background: var(--fill); pointer-events: none; }
+.clk-col { position: relative; flex: 1; }
+.clk-wheel { position: relative; height: 100%; overflow-y: scroll; scroll-snap-type: y mandatory; scrollbar-width: none; padding: 68px 0; box-sizing: border-box; cursor: ns-resize; touch-action: pan-y; user-select: none; -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+.clk-wheel::-webkit-scrollbar { display: none; }
+.clk-wheel div { height: 34px; line-height: 34px; text-align: right; padding-right: 50%; font-size: 23px; scroll-snap-align: center; }
+.clk-wlab { position: absolute; left: 56%; top: 68px; line-height: 34px; font-size: 15px; font-weight: 600; pointer-events: none; }
+.clk-end { flex: none; display: flex; justify-content: space-between; align-items: center; margin: 4px 16px 0; padding: 0 16px; height: 50px; border-radius: 12px; background: var(--fill); font-size: 17px; }
+.clk-end-v { display: flex; align-items: center; gap: 8px; color: var(--label2); }
+.clk-end-v svg { width: 8px; height: 13px; }
+
+/* Timer running: ring + countdown */
+.clk-ring { position: relative; flex: none; width: 260px; height: 260px; margin: 18px auto 0; }
+.clk-ring > svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.clk-ring-bg, .clk-ring-fg { fill: none; stroke-width: 9; }
+.clk-ring-bg { stroke: var(--fill2); }
+.clk-ring-fg { stroke: var(--orange); stroke-linecap: round; }
+.clk-ring-in { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.clk-ring-t { font-size: 58px; font-weight: 200; font-variant-numeric: tabular-nums; }
+.clk-ring-end { display: flex; align-items: center; gap: 6px; margin-top: 4px; font-size: 16px; color: var(--label2); }
+.clk-ring-end svg { width: 16px; height: 16px; }

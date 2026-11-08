@@ -95,10 +95,7 @@ function resetViewStack(mainViewEl) {
 
 // Language options - native names as in reference
 const LANGS = [
-  ['es', 'Español'],
   ['en', 'English'],
-  ['ko', '한국어'],
-  ['id', 'Bahasa Indonesia'],
   ['fil', 'Filipino']
 ];
 
