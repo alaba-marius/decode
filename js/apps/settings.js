@@ -14,7 +14,7 @@ import { playClick } from '../core/audio.js';
 
 // State
 let selectedLanguage = 'fil'; // default to Filipino (intentional rebuild difference)
-let bluetoothEnabled = true;
+let bluetoothEnabled = false; // story: phone was picked up, headphones are no longer connected
 let restartSure = false;
 
 // View stack for push/pop animations
@@ -147,7 +147,7 @@ function loadState() {
   if (savedLang && LANGS.some(([code]) => code === savedLang)) {
     selectedLanguage = savedLang;
   }
-  const savedBT = get('bluetoothEnabled');
+  const savedBT = get('bluetoothOn');
   if (savedBT !== null) {
     bluetoothEnabled = savedBT;
   }
@@ -158,7 +158,7 @@ function loadState() {
  */
 function saveState() {
   set('phone-lang', selectedLanguage); // Reference uses 'phone-lang'
-  set('bluetoothEnabled', bluetoothEnabled);
+  set('bluetoothOn', bluetoothEnabled);
 }
 
 /**
@@ -218,7 +218,7 @@ function renderMainView() {
             <span class="set-ico" style="background:#0a84ff">${I.bt}</span>
             <div class="row-main" style="flex-direction:row;align-items:center;justify-content:space-between">
               <span>Bluetooth</span>
-              <span class="row-sub">Xin's Headphones ${I.chevR}</span>
+              <span class="row-sub"><span data-bt-value>${bluetoothEnabled ? 'On' : 'Off'}</span> ${I.chevR}</span>
             </div>
           </button>
         </div>
@@ -467,6 +467,8 @@ function wireBluetoothView(btView) {
       playClick();
       bluetoothEnabled = !bluetoothEnabled;
       btToggle.classList.toggle('on', bluetoothEnabled);
+      const btValue = $('apps').querySelector('[data-bt-value]');
+      if (btValue) btValue.textContent = bluetoothEnabled ? 'On' : 'Off';
       saveState();
     });
   }

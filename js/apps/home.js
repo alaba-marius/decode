@@ -45,7 +45,7 @@ function stamp(d, offsetSec = 0) {
 }
 
 function feedHtml(camName, lit) {
-  return `<div class="hm-feed${lit ? ' lit' : ''}"><div class="hm-stage"><img class="hm-photo" src="${PHOTO}" alt="">${shadowSvg()}</div><div class="hm-glow"></div><div class="hm-scan"></div><div class="hm-vig"></div><span class="hm-ts"></span><span class="hm-tag">${esc(camName)}</span></div>`;
+  return `<div class="hm-feed${lit ? ' lit' : ''}"><div class="hm-stage"><img class="hm-photo" src="${PHOTO}" alt="">${shadowSvg()}</div><div class="hm-glow"></div><canvas class="hm-static" width="96" height="64"></canvas><div class="hm-scan"></div><div class="hm-vig"></div><span class="hm-ts"></span><span class="hm-tag">${esc(camName)}</span></div>`;
 }
 
 /* ---------- App entry ---------- */
@@ -230,16 +230,50 @@ function wireCamera(root) {
 }
 
 const SHADOW_FRAMES = 7; // frames in assets/images/shadow-walk.png
+const WALK_PART = 0.74;  // the shadow walks during the first 74% of the moment (about 1.4 s), then the camera glitches
+const GLITCH_FROM = 0.66; // the picture starts to break up here (the shadow is cut off by the static); the glitch lasts about 0.6 s
 
-// Shadow position: p = 0..1 over the walk. It steps through the sprite frames (a low frame rate on purpose, like
-// security-camera footage) and fades in and out at the ends.
+// Camera glitch: TV static + torn, jittering picture, so the shadow does not just vanish. level = 0..1.
+function setGlitch(feed, level) {
+  const cv = q('.hm-static', feed);
+  const stage = q('.hm-stage', feed);
+  if (!cv) return;
+  if (level <= 0) {
+    cv.style.opacity = '0';
+    if (stage) { stage.style.transform = ''; stage.style.opacity = ''; }
+    return;
+  }
+  const ctx = cv.getContext('2d');
+  const w = cv.width, h = cv.height;
+  const img = ctx.createImageData(w, h);
+  for (let i = 0; i < img.data.length; i += 4) {
+    const v = 40 + Math.random() * 215;
+    img.data[i] = v; img.data[i + 1] = v; img.data[i + 2] = v; img.data[i + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  for (let b = 0; b < 3; b++) { // a few bright horizontal tear bands
+    ctx.fillStyle = 'rgba(255,255,255,' + (0.25 + Math.random() * 0.4).toFixed(2) + ')';
+    ctx.fillRect(0, Math.floor(Math.random() * h), w, 1 + Math.floor(Math.random() * 4));
+  }
+  cv.style.opacity = String((0.3 + 0.55 * level).toFixed(2));
+  if (stage) {
+    stage.style.transform = 'translateX(' + ((Math.random() - 0.5) * 16 * level).toFixed(1) + 'px)';
+    stage.style.opacity = String((1 - 0.4 * Math.random() * level).toFixed(2));
+  }
+}
+
+// Shadow position: p = 0..1 over the whole moment. The shadow steps through the sprite frames during the first
+// part (a low frame rate on purpose, like security-camera footage); then the picture glitches and recovers.
 function setShadow(feed, p) {
   const el = q('.hm-shadow', feed);
   if (!el) return;
-  if (p == null || p < 0 || p > 1) { el.style.opacity = '0'; return; }
-  const k = Math.min(SHADOW_FRAMES - 1, Math.floor(p * SHADOW_FRAMES));
+  const u = p == null || p < GLITCH_FROM || p > 1 ? 0 : (p - GLITCH_FROM) / (1 - GLITCH_FROM);
+  setGlitch(feed, Math.min(1, u * 8, (1 - u) * 5) * (Math.random() < 0.8 ? 1 : 0.35)); // short burst that stutters a little
+  const w = p == null ? -1 : p / WALK_PART;
+  if (w < 0 || w > 1) { el.style.opacity = '0'; return; }
+  const k = Math.min(SHADOW_FRAMES - 1, Math.floor(w * SHADOW_FRAMES));
   el.style.backgroundPosition = ((k / (SHADOW_FRAMES - 1)) * 100).toFixed(2) + '% 0';
-  el.style.opacity = String(Math.min(1, p * 8, (1 - p) * 8));
+  el.style.opacity = String(Math.min(1, w * 8, (1 - w) * 8));
 }
 
 function tickFeeds(root, onFrame) {
@@ -269,7 +303,7 @@ function goLive() {
   tickFeeds(root, (t) => {
     // the shadow crosses the doorway once (about 1.5 seconds after the live feed opens), then never again
     if (cam.liveShadow && !liveShadowDone) {
-      const p = ((t - start) / 1000 - 1.5) / 1.4;
+      const p = ((t - start) / 1000 - 1.5) / 1.9;
       if (p > 1) { liveShadowDone = true; setShadow(feed, null); } else setShadow(feed, p);
     } else setShadow(feed, null);
   });
