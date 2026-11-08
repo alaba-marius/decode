@@ -38,6 +38,8 @@ let initialized = false;
 let cleanupFns = [];
 let passcodeBuffer = '';
 let passcodeFails = 0;
+let passcodeBusy = false; // true during the short pause after the correct code (ignores extra taps)
+const UNLOCK_DELAY_MS = 300; // pause before unlocking, like a real iPhone
 let homePopulated = false;
 let homeReady = null; // promise: home screen built (shared so it is only built once)
 let wallpaperVersion = 0;
@@ -475,7 +477,7 @@ function wirePasscode() {
  * Add a digit to the passcode buffer and update UI.
  */
 function handleDigit(digit) {
-  if (passcodeBuffer.length >= 4) return; // limit to 4 digits
+  if (passcodeBusy || passcodeBuffer.length >= 4) return; // limit to 4 digits
   passcodeBuffer += digit;
   updateDots();
   if (passcodeBuffer.length === 4) {
@@ -487,7 +489,7 @@ function handleDigit(digit) {
  * Remove last digit (backspace) and update UI.
  */
 function handleBackspace() {
-  if (passcodeBuffer.length === 0) return;
+  if (passcodeBusy || passcodeBuffer.length === 0) return;
   passcodeBuffer = passcodeBuffer.slice(0, -1);
   updateDots();
 }
@@ -528,8 +530,11 @@ function updateDots() {
 async function submitPasscode() {
   const CORRECT_PASSCODE = '0525';
   if (passcodeBuffer === CORRECT_PASSCODE) {
-    passcodeBuffer = '';
+    passcodeBusy = true; // all 4 dots stay filled during the pause
     passcodeFails = 0;
+    await new Promise(resolve => setTimeout(resolve, UNLOCK_DELAY_MS));
+    passcodeBuffer = '';
+    passcodeBusy = false;
     await unlock();
     return;
   }
