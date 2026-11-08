@@ -716,7 +716,7 @@ svg { display: block; }
   position: absolute;
   inset: 0;
   z-index: 1000;
-  opacity: 0.7; /* lower for fainter cracks, raise (max 1) for stronger */
+  opacity: 0.6; /* lower for fainter cracks, raise (max 1) for stronger */
   pointer-events: none;
   background: url("../assets/images/broken-screen.svg") center / 100% 100% no-repeat;
 }
