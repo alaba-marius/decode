@@ -1094,6 +1094,8 @@ async function populateHomeScreen() {
     messages: 'assets/icons/ios-message.svg',
     konek: 'assets/icons/konek-icon.svg',
     homekit: 'assets/icons/home.svg',
+    files: 'assets/icons/files.svg',
+    twitter: 'assets/icons/twitter.svg',
     music: 'assets/icons/apple-music.svg'
   };
 
@@ -1177,13 +1179,15 @@ async function populateHomeScreen() {
     { id: 'notes', label: 'Notes' },
     { id: 'web', label: 'Browser' }
   ];
-  // Home screen page 2 (Mail and TikTok are icon-only for now: no launcher yet)
+  // Home screen page 2 (Mail, TikTok, Files and X are icon-only for now: no launcher yet)
   const page2Order = [
     { id: 'weather', label: 'Weather' },
     { id: 'settings', label: 'Settings' },
     { id: 'mail', label: 'Mail' },
     { id: 'tiktok', label: 'TikTok' },
-    { id: 'homekit', label: 'Home' }
+    { id: 'homekit', label: 'Home' },
+    { id: 'files', label: 'Files' },
+    { id: 'twitter', label: 'X' }
   ];
   if (grid) {
     grid.innerHTML = gridOrder.map(app => `
