@@ -36,9 +36,20 @@ function getItems() {
   return STORY.apps.photos.items;
 }
 
-/** Ids of the photos the user marked with the heart (used by the Albums tab later). */
+// Photos marked `favorite: true` in the story start in the Favorites album. FAV_KEY holds the photos the
+// player hearted; FAV_OFF_KEY holds story favorites the player un-hearted again.
+const FAV_OFF_KEY = 'photoFavoritesOff';
+
+function storyFavoriteIds() {
+  return getItems().filter((p) => p.favorite).map((p) => p.id);
+}
+
+/** Ids of the photos in the Favorites album: story favorites (unless un-hearted) plus the ones the player hearted. */
 export function getFavoritePhotoIds() {
-  return get(FAV_KEY, []);
+  const added = get(FAV_KEY, []);
+  const off = get(FAV_OFF_KEY, []);
+  const base = storyFavoriteIds().filter((id) => !off.includes(id));
+  return [...base, ...added.filter((id) => !base.includes(id))];
 }
 
 function isFavorite(id) {
@@ -46,11 +57,23 @@ function isFavorite(id) {
 }
 
 function toggleFavorite(id) {
-  const favs = getFavoritePhotoIds();
-  const next = favs.includes(id) ? favs.filter((f) => f !== id) : [...favs, id];
-  try { set(FAV_KEY, next); } catch (_) { /* storage full or blocked: ignore */ }
+  const added = get(FAV_KEY, []);
+  const off = get(FAV_OFF_KEY, []);
+  const wasOn = isFavorite(id);
+  const isStoryFav = storyFavoriteIds().includes(id);
+  let nextAdded = added;
+  let nextOff = off;
+  if (wasOn) {
+    nextAdded = added.filter((f) => f !== id);
+    if (isStoryFav) nextOff = [...off.filter((f) => f !== id), id];
+  } else if (isStoryFav) {
+    nextOff = off.filter((f) => f !== id);
+  } else {
+    nextAdded = [...added.filter((f) => f !== id), id];
+  }
+  try { set(FAV_KEY, nextAdded); set(FAV_OFF_KEY, nextOff); } catch (_) { /* storage full or blocked: ignore */ }
   viewStack.forEach((v) => { if (v._refresh) v._refresh(); }); // keep the Favorites album in sync
-  return next.includes(id);
+  return !wasOn;
 }
 
 /* ---------- View stack (push/pop, same pattern as notes.js) ---------- */
@@ -105,7 +128,7 @@ function libraryHTML() {
   const items = getItems();
   const cells = items.map((p) => `
     <button class="pho-cell" data-id="${p.id}" aria-label="Photo">
-      <img src="${p.src}" alt="" decoding="async">
+      <img src="${p.src}" alt="" decoding="async" loading="lazy">
     </button>`).join('');
 
   return `
