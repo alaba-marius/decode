@@ -3,7 +3,7 @@
 // State lives at module level, so a running stopwatch or timer keeps going while the app is closed.
 
 import { $, q, qa } from '../core/render.js';
-import { playDing } from '../core/audio.js';
+import { playAlarm } from '../core/audio.js';
 import { getForegroundApp } from '../core/app.js';
 
 const ROW = 34; // height of one picker row in px (must match css/apps-clock2.css)
@@ -178,7 +178,7 @@ function updateTimerRing() {
 
 function finishTimer() {
   tm.mode = 'idle';
-  playDing();
+  playAlarm();
   drawTimer();
 }
 

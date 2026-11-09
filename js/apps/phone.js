@@ -3,7 +3,7 @@
 // with its own bottom tab bar (.phn-tabbar). All content is neutral placeholder data.
 import { $, q, qa, setHTML, setPhoneBadge, setPhoneContext, setInCall } from '../core/render.js';
 import { get, set } from '../core/storage.js';
-import { playClick } from '../core/audio.js';
+import { playClick, playCallEnd, startRingback, stopRingback } from '../core/audio.js';
 import { STORY } from '../data/story.js';
 import { setForegroundApp, openApp } from '../core/app.js';
 
@@ -480,6 +480,7 @@ function openCall(name, ini, tone, sub, mode = 'contact') {
   const apps = $('apps');
   if (!apps) return;
   stopCallTimer();
+  stopRingback();
   stopAllVms(); // call screen opens: stop and reset voicemail playback
   const isDialed = mode === 'dialed';
   const btns = CALL_BTNS.map(([l, svg]) => `<div class="phn-cb"><span>${svg}</span><em>${l}</em></div>`).join('');
@@ -497,6 +498,7 @@ function openCall(name, ini, tone, sub, mode = 'contact') {
   setInCall(true);
   callView.querySelector('.phn-end').addEventListener('click', () => endCall({ name, ini, tone, sub }));
   startCallTimer({ name, ini, tone, sub });
+  startRingback(); // ringing loops until no answer or hang up
 }
 
 function startCallTimer(who) {
@@ -512,9 +514,11 @@ function noAnswerCall(who) {
   const subEl = callView.querySelector('.phn-call-sub');
   if (subEl) subEl.textContent = 'No Answer';
   callView.classList.add('no-answer');
+  stopRingback();
+  playCallEnd(); // nobody answered
   callTimer = setTimeout(() => {
     callTimer = null;
-    endCall(who);
+    endCall(who, true);
   }, 1500);
 }
 
@@ -525,9 +529,11 @@ function stopCallTimer() {
   }
 }
 
-function endCall(who) {
+function endCall(who, quiet = false) {
   if (!callView) return;
   stopCallTimer();
+  stopRingback();
+  if (!quiet) playCallEnd(); // hung up by the user (the no-answer path already played it)
   playClick();
   const v = callView;
   callView = null;
@@ -755,6 +761,7 @@ export function phoneApp() {
   dialed = '';
   openVms = new Set();
   stopCallTimer();
+  stopRingback();
   setInCall(false);
 
   setHTML(apps, shellHTML());
