@@ -290,11 +290,43 @@ export const STORY = {
       ],
     },
     photos: {
-      // Library content, oldest first. `date` is a placeholder (MM/DD/YYYY) shown above the picture.
+      // Library content, oldest first. The first 3 are permanent (account icon, lock screen, home wallpaper).
+      // Photos with the same number (1, 1.1, 1.2) are "pairs" taken on the same day, so they share a date.
+      // Dates are PLACEHOLDERS (MM/DD/YYYY) until the author gives the real ones.
+      // `favorite: true` puts a photo in the Favorites album from the start.
       items: [
         { id: 'xinyu', src: 'assets/images/avatar-Xinyu.jpg', date: '01/01/2025' },
         { id: 'lockscreen', src: 'assets/images/default-lockscreen.jpg', date: '01/01/2025' },
         { id: 'wallpaper', src: 'assets/images/main_wallpaper.jpg', date: '01/01/2025' },
+        { id: 'ph-1', src: 'assets/images/1.jpg', date: '03/14/2025' },
+        { id: 'ph-1-1', src: 'assets/images/1.1.jpg', date: '03/14/2025' },
+        { id: 'ph-1-2', src: 'assets/images/1.2.jpg', date: '03/14/2025' },
+        { id: 'ph-2', src: 'assets/images/2.jpg', date: '04/02/2025' },
+        { id: 'ph-2-1', src: 'assets/images/2.1.jpg', date: '04/02/2025' },
+        { id: 'ph-2-2', src: 'assets/images/2.2.jpg', date: '04/02/2025' },
+        { id: 'ph-2-3', src: 'assets/images/2.3.jpg', date: '04/02/2025' },
+        { id: 'ph-3', src: 'assets/images/3.jpg', date: '05/18/2025' },
+        { id: 'ph-3-1', src: 'assets/images/3.1.jpg', date: '05/18/2025' },
+        { id: 'ph-3-2', src: 'assets/images/3.2.jpg', date: '05/18/2025' },
+        { id: 'ph-3-3', src: 'assets/images/3.3.jpg', date: '05/18/2025' },
+        { id: 'ph-4', src: 'assets/images/4.jpg', date: '06/21/2025' },
+        { id: 'ph-4-1', src: 'assets/images/4.1.jpg', date: '06/21/2025' },
+        { id: 'ph-4-2', src: 'assets/images/4.2.jpg', date: '06/21/2025' },
+        { id: 'ph-4-3', src: 'assets/images/4.3.jpg', date: '06/21/2025' },
+        { id: 'ph-5', src: 'assets/images/5.jpg', date: '07/30/2025' },
+        { id: 'ph-5-1', src: 'assets/images/5.1.jpg', date: '07/30/2025' },
+        { id: 'ph-5-2', src: 'assets/images/5.2.jpg', date: '07/30/2025' },
+        { id: 'ph-6', src: 'assets/images/6.jpg', date: '08/24/2025', favorite: true },
+        { id: 'ph-6-1', src: 'assets/images/6.1.jpg', date: '08/24/2025', favorite: true },
+        { id: 'ph-6-2', src: 'assets/images/6.2.jpg', date: '08/24/2025', favorite: true },
+        { id: 'ph-6-3', src: 'assets/images/6.3.jpg', date: '08/24/2025', favorite: true },
+        { id: 'ph-7', src: 'assets/images/7.jpg', date: '09/12/2025' },
+        { id: 'ph-7-1', src: 'assets/images/7.1.jpg', date: '09/12/2025' },
+        { id: 'ph-7-2', src: 'assets/images/7.2.jpg', date: '09/12/2025' },
+        { id: 'ph-8', src: 'assets/images/8.jpg', date: '10/05/2025' },
+        { id: 'ph-8-1', src: 'assets/images/8.1.jpg', date: '10/05/2025' },
+        { id: 'ph-8-2', src: 'assets/images/8.2.jpg', date: '10/05/2025' },
+        { id: 'ph-8-3', src: 'assets/images/8.3.jpg', date: '10/05/2025' },
       ],
     },
     camera: {
