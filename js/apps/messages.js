@@ -9,6 +9,7 @@ import { openApp, getForegroundApp } from '../core/app.js';
 import { registerNotificationApp, showNotificationBanner } from '../core/notification-banner.js';
 import { playClick, playSend, playRecv, playNotif, isAvailable } from '../core/audio.js';
 import { callFromMessages } from './phone.js';
+import { showKeyboard, hideKeyboard, pressKey, pressReturn, KB_HEIGHT } from './keyboard.js';
 
 // Get SMS conversations from STORY.apps.sms
 const SMS_CONVERSATIONS = STORY.apps?.sms || [];
@@ -92,12 +93,13 @@ function play(fn) { if (isAvailable()) fn(); }
 // Type text into the composer field at the reference speed (42 ms/char)
 // with the .typing state. `shouldStop` is checked before each character so
 // a paused turn can abort mid-word. Resolves when typing ends or is aborted.
-async function typeInto(fieldEl, text, shouldStop) {
+async function typeInto(fieldEl, text, shouldStop, onChar) {
   if (!fieldEl) return;
   fieldEl.textContent = '';
   fieldEl.classList.add('typing');
   for (const ch of text) {
     if (shouldStop && shouldStop()) return;
+    if (onChar) onChar(ch); // lets the fake keyboard show the key press
     fieldEl.textContent += ch;
     await sleep(42);
   }
@@ -459,12 +461,15 @@ async function runTurn(c) {
       if (inactive()) { cancelled = true; break; }
     }
 
-    const { fieldEl } = liveThread(c) || {};
-    await typeInto(fieldEl, text, inactive); // stops mid-word if inactive
+    const { el: viewEl, fieldEl } = liveThread(c) || {};
+    if (viewEl && step === 0) { showKeyboard(viewEl); await sleep(320); } // the keyboard slides up first
+    if (inactive()) { cancelled = true; break; }
+    await typeInto(fieldEl, text, inactive, (ch) => pressKey(viewEl, ch)); // stops mid-word if inactive
     if (inactive()) { cancelled = true; break; }
 
     await sleep(280); // pre-send wait
     if (inactive()) { cancelled = true; break; }
+    pressReturn(viewEl);
 
     // Push the Me bubble; no sound if the thread is already inactive.
     const msg = { from: 'Me', text, t: new Date() };
@@ -486,6 +491,11 @@ async function runTurn(c) {
   }
 
   c.turnRunning = false;
+
+  // Keyboard goes away: right away if the turn was cancelled, a moment after the last send otherwise.
+  const kbView = threadEl(c.id);
+  if (cancelled) hideKeyboard(kbView);
+  else setTimeout(() => hideKeyboard(kbView), 500);
 
   if (cancelled) {
     // Thread went inactive mid-turn: undo exactly this turn's Me bubbles,
@@ -1095,7 +1105,7 @@ function wireThreadView(threadView, c) {
   // while typing), re-checked on composer resize.
   const composer = threadView.querySelector('.composer');
   const fitPad = () => {
-    if (composer) scrollEl.style.paddingBottom = `${Math.round(composer.offsetHeight) + 14}px`;
+    if (composer) scrollEl.style.paddingBottom = `${Math.round(composer.offsetHeight) + 14 + (threadView.classList.contains('kb-up') ? KB_HEIGHT : 0)}px`;
   };
   fitPad();
   if (window.ResizeObserver) new ResizeObserver(fitPad).observe(composer);

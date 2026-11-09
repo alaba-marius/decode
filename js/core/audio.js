@@ -99,6 +99,11 @@ export function playSend() {
   return playFile(SEND_FILE, SEND_GAIN);
 }
 
+/** Keyboard sounds (assets/audio/keytap.mp3, keymod.mp3, keydelete.mp3). */
+export function playKeyTap() { return playFile(KEYTAP_FILE, KEY_GAIN); }
+export function playKeyMod() { return playFile(KEYMOD_FILE, KEY_GAIN); }
+export function playKeyDelete() { return playFile(KEYDELETE_FILE, KEY_GAIN); }
+
 /**
  * Play notification sound (assets/audio/notif.mp3).
  * @returns {Promise<void>}
@@ -218,6 +223,10 @@ const RECV_FILE = 'recv (edited).mp3';
 const RECV_GAIN = 1.0;
 const SEND_FILE = 'sent.mp3';
 const SEND_GAIN = 1.0;
+const KEYTAP_FILE = 'keytap.mp3';       // letter, number and punctuation keys
+const KEYMOD_FILE = 'keymod.mp3';       // space, return and the 123/ABC key
+const KEYDELETE_FILE = 'keydelete.mp3'; // delete key (not used by the story yet)
+const KEY_GAIN = 0.5;                   // typing plays many sounds in a row, so keep it softer than 1.0
 
 const AUDIO_DIR = 'assets/audio/';
 
@@ -249,6 +258,9 @@ function loadBuffer(name) {
 loadBuffer(NOTIF_FILE);
 loadBuffer(RECV_FILE);
 loadBuffer(SEND_FILE);
+loadBuffer(KEYTAP_FILE);
+loadBuffer(KEYMOD_FILE);
+loadBuffer(KEYDELETE_FILE);
 
 /**
  * Play an audio file from assets/audio through the shared AudioContext.
