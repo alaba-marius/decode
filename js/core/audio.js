@@ -99,6 +99,46 @@ export function playSend() {
   return playFile(SEND_FILE, SEND_GAIN);
 }
 
+/** Timer-finished alarm, passcode digit tap, and the end-of-call tone (assets/audio/alarm.mp3, pindigit.mp3, endcall.mp3). */
+export function playAlarm() { return playFile(ALARM_FILE, ALARM_GAIN); }
+export function playPinDigit() { return playFile(PINDIGIT_FILE, PINDIGIT_GAIN); }
+export function playCallEnd() { return playFile(ENDCALL_FILE, ENDCALL_GAIN); }
+
+/** Outgoing-call ringing (assets/audio/ringing.mp3): loops until stopRingback() is called. */
+let ringToken = 0;
+let ringSrc = null;
+function stopRingSource() {
+  if (ringSrc) {
+    try { ringSrc.stop(); } catch (_) { /* already stopped */ }
+    ringSrc = null;
+  }
+}
+export async function startRingback() {
+  const token = ++ringToken;
+  stopRingSource();
+  const ctx = getContext();
+  if (!ctx) return;
+  let buf;
+  try { buf = await loadBuffer(RINGING_FILE); } catch (_) { return; }
+  if (token !== ringToken) return; // stopped (or restarted) while the file was loading
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  const g = ctx.createGain();
+  g.gain.value = RINGING_GAIN;
+  src.connect(g).connect(ctx.destination);
+  src.start();
+  ringSrc = src;
+}
+export function stopRingback() {
+  ringToken++;
+  stopRingSource();
+}
+
+
+/** Unlock sound (assets/audio/unlock.mp3), played right as the phone unlocks. */
+export function playUnlock() { return playFile(UNLOCK_FILE, UNLOCK_GAIN); }
+
 /** Keyboard sounds (assets/audio/keytap.mp3, keymod.mp3, keydelete.mp3). */
 export function playKeyTap() { return playFile(KEYTAP_FILE, KEY_GAIN); }
 export function playKeyMod() { return playFile(KEYMOD_FILE, KEY_GAIN); }
@@ -180,15 +220,6 @@ export function playVoicemailBeep() {
 }
 
 /**
- * Play call end tone (two 480Hz tones).
- * @returns {Promise<void>}
- */
-export async function playCallEnd() {
-  await playTone({ freq: 480, dur: 0.15, gain: 0.03 });
-  await playTone({ freq: 480, dur: 0.15, gain: 0.03 });
-}
-
-/**
  * Play incoming call ring sequence (4 tones at 180ms intervals).
  * @returns {Promise<void>}
  */
@@ -226,6 +257,16 @@ const SEND_GAIN = 1.0;
 const KEYTAP_FILE = 'keytap.mp3';       // letter, number and punctuation keys
 const KEYMOD_FILE = 'keymod.mp3';       // space, return and the 123/ABC key
 const KEYDELETE_FILE = 'keydelete.mp3'; // delete key (not used by the story yet)
+const UNLOCK_FILE = 'unlock.mp3';       // played when the correct passcode unlocks the phone
+const UNLOCK_GAIN = 0.6;
+const ALARM_FILE = 'alarm.mp3';         // timer finished
+const ALARM_GAIN = 1.0;
+const PINDIGIT_FILE = 'pindigit.mp3';   // every digit pressed on the passcode screen
+const PINDIGIT_GAIN = 1.0;
+const RINGING_FILE = 'ringing.mp3';     // outgoing call ringing (loops until answered / no answer / hung up)
+const RINGING_GAIN = 1.0;
+const ENDCALL_FILE = 'endcall.mp3';     // call ended or nobody answered
+const ENDCALL_GAIN = 1.0;
 const KEY_GAIN = 0.5;                   // typing plays many sounds in a row, so keep it softer than 1.0
 
 const AUDIO_DIR = 'assets/audio/';
@@ -261,6 +302,11 @@ loadBuffer(SEND_FILE);
 loadBuffer(KEYTAP_FILE);
 loadBuffer(KEYMOD_FILE);
 loadBuffer(KEYDELETE_FILE);
+loadBuffer(UNLOCK_FILE);
+loadBuffer(ALARM_FILE);
+loadBuffer(PINDIGIT_FILE);
+loadBuffer(RINGING_FILE);
+loadBuffer(ENDCALL_FILE);
 
 /**
  * Play an audio file from assets/audio through the shared AudioContext.

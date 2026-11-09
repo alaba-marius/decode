@@ -2,7 +2,7 @@
 // Central controller — coordinates core modules and phone interface state.
 
 import { get, set, remove, clearAll, listKeys } from './storage.js';
-import { playClick, playConfirm, playError, playNotify, isAvailable as audioAvailable } from './audio.js';
+import { playClick, playConfirm, playError, playNotify, playUnlock, playPinDigit, isAvailable as audioAvailable } from './audio.js';
 import { onPointer, onHorizontalSwipe, onVerticalSwipe } from './touch.js';
 import {
   $, q, qa, setText, setHTML, show, hide, toggleHidden,
@@ -479,6 +479,7 @@ function wirePasscode() {
  */
 function handleDigit(digit) {
   if (passcodeBusy || passcodeBuffer.length >= 4) return; // limit to 4 digits
+  playPinDigit();
   passcodeBuffer += digit;
   updateDots();
   if (passcodeBuffer.length === 4) {
@@ -536,6 +537,7 @@ async function submitPasscode() {
     await new Promise(resolve => setTimeout(resolve, UNLOCK_DELAY_MS));
     passcodeBuffer = '';
     passcodeBusy = false;
+    playUnlock();
     await unlock();
     return;
   }
