@@ -258,6 +258,19 @@ export const STORY = {
         },
       ],
     },
+    // Maps app (js/apps/maps.js). The map is an Apple Maps screenshot of the area around Modhaus (Dosan-daero, Gangnam, Seoul)
+    // that the player can drag. STORY RULE: the phone's location is permanently OFF (the player must never be able to locate or
+    // track it), so there is no current-location dot, no favorites/recents, and the location arrow only shows the alert below.
+    // images.dark / images.light = { src, width, height, focus } (size of the picture in pixels; focus = the spot it opens
+    // centered on, here the ModHaus Entertainment label). The dark one is used in Dark Mode, the light one otherwise
+    // (the light picture is the dark screenshot recolored; replace it with a real light Apple Maps screenshot if one is made).
+    maps: {
+      images: {
+        dark: { src: 'assets/images/seoul-map-dark.jpg', width: 1752, height: 861, focus: { x: 1025, y: 425 } },
+        light: { src: 'assets/images/seoul-map-light.jpg', width: 1752, height: 861, focus: { x: 1025, y: 425 } },
+      },
+      alertTitle: 'Turn On Location Services to Allow “Maps” to Determine Your Location',
+    },
     // Instagram app (js/apps/instagram.js, app id 'momento'). PLACEHOLDER content until the author gives details.
     // me = the player's profile; users = the other accounts (stories row + Search tab); feed = Home posts;
     // comments = placeholder comments shown on every post; postInfo = optional per-post overrides for the
@@ -422,13 +435,6 @@ export const STORY = {
         { id: 2, title: 'Project Ideas', content: '1. Redesign dashboard\n2. Add dark mode\n3. Improve performance\n4. Write tests', date: '2024-01-14', pinned: false },
         { id: 3, title: 'Meeting Notes', content: 'Q1 goals discussed. Action items assigned to team members. Follow up next week.', date: '2024-01-16', pinned: false },
         { id: 4, title: 'Book Recommendations', content: '• Atomic Habits\n• Deep Work\n• The Pragmatic Programmer', date: '2024-01-13', pinned: false },
-      ],
-    },
-    maps: {
-      searchHistory: ['Home', 'Work', 'Downtown Cafe', 'Medical Center', 'Fitness Center'],
-      favorites: [
-        { name: 'Home', address: '123 Main St', lat: 37.7749, lng: -122.4194 },
-        { name: 'Work', address: '456 Market St', lat: 37.7849, lng: -122.4094 },
       ],
     },
     clock: {

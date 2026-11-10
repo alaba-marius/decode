@@ -1,0 +1,46 @@
+/* Maps app (prefix: mp-). Picture map you can drag, floating buttons, bottom search sheet, "Location Services" alert.
+   Light look by default; the .dk class (dark map) switches the sheet, buttons and alert to the dark look. */
+
+.mp { position: relative; width: 100%; height: 100%; overflow: hidden; background: #efeff1; color: #111; font-family: var(--font); }
+.mp.dk { background: #34495f; color: #f2f2f7; }
+.phone[data-ctx="app"]:has(#apps .mp.dk) .status { color: #fff; }
+.phone[data-ctx="app"]:has(#apps .mp.dk) .homebar i { background: #fff; }
+.mp button { font-family: inherit; color: inherit; border: 0; background: none; padding: 0; cursor: pointer; }
+.mp-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.mp-view:active { cursor: grabbing; }
+.mp-pan { position: absolute; left: 0; top: 0; will-change: transform; }
+.mp-map { position: absolute; left: 0; top: 0; max-width: none; user-select: none; -webkit-user-drag: none; pointer-events: none; }
+
+.mp-fab { position: absolute; right: 12px; top: 60px; width: 44px; border-radius: 12px; background: rgba(248, 248, 250, 0.94); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); box-shadow: 0 1px 8px rgba(0, 0, 0, 0.25); z-index: 3; overflow: hidden; }
+.mp-fb { width: 44px; height: 44px; display: flex !important; align-items: center; justify-content: center; color: #1f78f2 !important; }
+.mp-fb + .mp-fb { border-top: 0.5px solid #c8c8cc; }
+
+.mp-sheet { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; box-sizing: border-box; padding: 8px 14px 38px; background: rgba(250, 250, 252, 0.97); border-radius: 14px 14px 0 0; box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.22); }
+.mp-grab { width: 36px; height: 5px; border-radius: 3px; background: #c5c5c8; margin: 0 auto 10px; }
+.mp-search { display: flex; align-items: center; gap: 8px; height: 38px; border-radius: 10px; background: #e8e8ec; padding: 0 10px; color: #8a8a8e; font-size: 17px; }
+.mp-sec { margin: 14px 4px 4px; font-size: 15px; font-weight: 700; }
+.mp-empty { margin: 0 4px; font-size: 14px; color: #8a8a8e; }
+
+.mp-dim { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.35); z-index: 8; }
+.mp-alert { position: absolute; left: 50%; top: 46%; width: 270px; transform: translate(-50%, -50%); background: rgba(246, 246, 248, 0.98); border-radius: 14px; text-align: center; z-index: 9; overflow: hidden; animation: mp-pop 0.18s ease-out; }
+.mp-alert[hidden], .mp-dim[hidden] { display: none; }
+@keyframes mp-pop { from { transform: translate(-50%, -50%) scale(1.08); opacity: 0; } to { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+.mp-alert h4 { margin: 0; padding: 18px 16px 18px; font-size: 17px; font-weight: 600; line-height: 1.25; color: #000; }
+.mp-btns { display: flex; border-top: 0.5px solid #c8c8cc; }
+.mp-btns button { flex: 1; padding: 12px 0; font-size: 17px; color: #007aff !important; }
+.mp-btns button + button { border-left: 0.5px solid #c8c8cc; font-weight: 600; }
+
+/* Dark look */
+.mp.dk .mp-fab { background: rgba(38, 38, 42, 0.94); }
+.mp.dk .mp-fb { color: #0a84ff !important; }
+.mp.dk .mp-fb + .mp-fb { border-top-color: #48484a; }
+.mp.dk .mp-sheet { background: rgba(30, 30, 33, 0.97); box-shadow: 0 -2px 14px rgba(0, 0, 0, 0.4); }
+.mp.dk .mp-grab { background: #545458; }
+.mp.dk .mp-search { background: #2c2c2e; color: #98989d; }
+.mp.dk .mp-sec { color: #fff; }
+.mp.dk .mp-empty { color: #98989d; }
+.mp.dk .mp-alert { background: rgba(44, 44, 46, 0.98); }
+.mp.dk .mp-alert h4 { color: #fff; }
+.mp.dk .mp-btns { border-top-color: #545458; }
+.mp.dk .mp-btns button { color: #0a84ff !important; }
+.mp.dk .mp-btns button + button { border-left-color: #545458; }
