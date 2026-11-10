@@ -258,6 +258,35 @@ export const STORY = {
         },
       ],
     },
+    // Instagram app (js/apps/instagram.js, app id 'momento'). PLACEHOLDER content until the author gives details.
+    // me = the player's profile; users = the other accounts (stories row + Search tab); feed = Home posts;
+    // comments = placeholder comments shown on every post; postInfo = optional per-post overrides for the
+    // profile posts, keyed by photo number (e.g. 6: { caption, likes, commentCount }). The profile posts
+    // themselves come from the photo library (pairs like 1, 1.1, 1.2 = one carousel post).
+    instagram: {
+      me: { username: 'xinyu.niverse', name: 'Xinyu', avatar: 'assets/images/avatar-Xinyu.jpg', bio: ['Placeholder bio', 'Second placeholder line'], followers: 115000, following: 187 },
+      users: [
+        { username: 'prkshyn', name: 'Sohyun', avatar: 'assets/images/sohyun-ig.jpg', followers: 1204, unseen: true },
+        { username: 'niencolli', name: 'Nien', avatar: 'assets/images/nien-ig.jpg', followers: 980, unseen: true },
+        { username: 'yooforever', name: 'Placeholder', avatar: null, followers: 640, unseen: true },
+        { username: 'chaemomile', name: 'Placeholder', avatar: null, followers: 512, unseen: false },
+        { username: 'ysy.zip', name: 'Placeholder', avatar: null, followers: 438, unseen: false },
+      ],
+      defaultCaption: 'Placeholder caption',
+      feed: [
+        { id: 'f1', user: 'prkshyn', caption: 'Placeholder caption', likes: 128, commentCount: 3, time: '2 hours ago' },
+        { id: 'f2', user: 'niencolli', caption: 'Placeholder caption', likes: 96, commentCount: 3, time: '5 hours ago' },
+        { id: 'f3', user: 'yooforever', caption: 'Placeholder caption', likes: 74, commentCount: 3, time: '8 hours ago' },
+        { id: 'f4', user: 'chaemomile', caption: 'Placeholder caption', likes: 51, commentCount: 3, time: '1 day ago' },
+        { id: 'f5', user: 'ysy.zip', caption: 'Placeholder caption', likes: 39, commentCount: 3, time: '2 days ago' },
+      ],
+      comments: [
+        { user: 'prkshyn', text: 'Placeholder comment', time: '1h' },
+        { user: 'niencolli', text: 'Placeholder comment', time: '2h' },
+        { user: 'yooforever', text: 'Placeholder comment', time: '3h' },
+      ],
+      postInfo: {},
+    },
     momento: {
       feed: [
         { id: 1, user: 'lover', avatar: 'avatar1', time: '2h', image: 'post1', likes: 42, caption: 'Morning coffee ☕', comments: 5 },
