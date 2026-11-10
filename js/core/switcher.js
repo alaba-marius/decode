@@ -11,7 +11,7 @@ import { closeApp, launchFromCard, getForegroundApp } from './app.js';
 
 const NAMES = {
   settings: 'Settings', messages: 'Messages', clock: 'Clock', notes: 'Notes',
-  phone: 'Phone', weather: 'Weather', photos: 'Photos', calendar: 'Calendar', konek: 'Konek', homekit: 'Home', web: 'Browser',
+  phone: 'Phone', weather: 'Weather', photos: 'Photos', calendar: 'Calendar', konek: 'Konek', homekit: 'Home', web: 'Browser', files: 'Files',
 };
 const MAX_RECENTS = 12;
 const FLICK_MIN = 15;  // px: a shorter movement is a tap, not a swipe
