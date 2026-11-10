@@ -289,6 +289,14 @@ export const STORY = {
         { name: 'Road Trip', count: 30, art: 'album2' },
       ],
     },
+    // Files app (js/apps/files.js). PLACEHOLDER content until the author gives details. `location`: 'phone'
+    // (On My iPhone), 'icloud' (iCloud Drive) or 'trash' (Recently Deleted). `pages` = pages shown in the
+    // viewer ({ title, lines: [text...] }); with no lines the page shows grey placeholder bars.
+    files: {
+      items: [
+        { id: 'pdf-1', name: 'Document.pdf', date: 'Yesterday', size: '124 KB', location: 'phone', pages: [{ title: 'Document', lines: [] }] },
+      ],
+    },
     photos: {
       // Library content, oldest first. The first 3 are permanent (account icon, lock screen, home wallpaper).
       // Photos with the same number (1, 1.1, 1.2) are "pairs" taken on the same day, so they share a date.
