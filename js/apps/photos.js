@@ -32,6 +32,12 @@ const ICON = {
 
 /* ---------- Data ---------- */
 
+function shownDate() {
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${pad(now.getMonth() + 1)}/${pad(now.getDate())}/${now.getFullYear()}`;
+}
+
 function getItems() {
   return STORY.apps.photos.items;
 }
@@ -331,7 +337,7 @@ function viewerHTML(items, index) {
       <header class="nav solid">
         <div class="nav-row">
           <div class="nav-l"><button class="back" data-back>${chevL}<span>Library</span></button></div>
-          <div class="nav-t">${photo.date}</div>
+          <div class="nav-t">${shownDate(photo.date)}</div>
           <div class="nav-r"></div>
         </div>
       </header>
@@ -361,7 +367,7 @@ function openViewer(photo, list) {
     // Header date and heart always follow the photo that is currently shown.
     const syncChrome = () => {
       const p = items[index];
-      if (title) title.textContent = p.date;
+      if (title) title.textContent = shownDate(p.date);
       if (heart) {
         const on = isFavorite(p.id);
         heart.classList.toggle('on', on);
